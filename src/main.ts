@@ -365,6 +365,7 @@ function buildSetup() {
   document.querySelectorAll<HTMLElement>('#spec-speed button').forEach((b) => b.addEventListener('click', () => setWatchSpeed(Number(b.dataset.x))));
   $('spec-stop').addEventListener('click', () => {
     bv.hide();
+    bv.spectating = false;
     game = null;
     spectating = false;
     document.querySelector('.hud-top')!.classList.add('hidden');
@@ -659,7 +660,7 @@ function useTargeted(sx: number, sy: number) {
 }
 
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
-canvas.addEventListener('mousedown', (e) => {
+canvas.addEventListener('pointerdown', (e) => {
   if (!game || game.winner !== null) return;
   if (spectating) {
     if (e.button !== 0) return;
@@ -714,7 +715,7 @@ canvas.addEventListener('mousedown', (e) => {
   if (!selected.has(n)) selected.clear();
   drag = { from: n, x, y, target: null, amount: dragAmount(n) };
 });
-canvas.addEventListener('mousemove', (e) => {
+canvas.addEventListener('pointermove', (e) => {
   if (!game) return;
   hover = renderer.nodeAt(game, e.offsetX, e.offsetY);
   if (drag) {
@@ -734,7 +735,7 @@ canvas.addEventListener('mousemove', (e) => {
   }
   updateTip(e.offsetX, e.offsetY);
 });
-window.addEventListener('mouseup', () => {
+window.addEventListener('pointerup', () => {
   if (!game) {
     drag = rallyDrag = box = null;
     return;
@@ -773,7 +774,7 @@ window.addEventListener('mouseup', () => {
   }
   drag = rallyDrag = box = null;
 });
-canvas.addEventListener('mouseleave', () => {
+canvas.addEventListener('pointerleave', () => {
   hover = null;
   $('tip').classList.add('hidden');
 });
@@ -877,6 +878,7 @@ $('next-mission').addEventListener('click', () => {
 });
 $('newgame').addEventListener('click', () => {
   $('spectator').classList.add('hidden');
+  bv.spectating = false;
   tutorial?.destroy();
   tutorial = null;
   const fromCampaign = !!campaign;

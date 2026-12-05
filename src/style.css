@@ -1439,3 +1439,112 @@ button.resign:hover {
 .daily-end b {
   color: #ffd166;
 }
+
+/* ---------- Phones (quality pass 2026-12-04) ---------- */
+@media (max-width: 640px) {
+  .overlay {
+    padding: 12px;
+    align-items: flex-start;
+    overflow-y: auto;
+  }
+  .panel {
+    width: 100%;
+    padding: 18px 16px;
+    max-height: none;
+  }
+  .setup-grid,
+  .help-grid {
+    grid-template-columns: 1fr;
+  }
+  .commanders {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .seg {
+    flex-wrap: wrap;
+  }
+  .actions {
+    flex-wrap: wrap;
+  }
+  .title {
+    font-size: 48px;
+  }
+  /* The dock scrolls sideways instead of spilling off the screen. */
+  .dock {
+    overflow-x: auto;
+    gap: 6px;
+    padding: 6px 8px;
+  }
+  .dock .battles button {
+    min-width: 100px;
+  }
+  .coach,
+  .objective {
+    width: calc(100% - 24px);
+    font-size: 12px;
+  }
+  .stats {
+    font-size: 12px;
+  }
+}
+/* Finger drags on the map and battle canvases send troops instead of scrolling the page. */
+#map,
+.bv-canvas {
+  touch-action: none;
+}
+.objective {
+  max-height: 28dvh;
+  overflow-y: auto;
+}
+.coach {
+  max-height: 40dvh;
+  overflow-y: auto;
+}
+.bv-others {
+  max-height: 40dvh;
+  overflow-y: auto;
+}
+@media (max-width: 640px) {
+  .hud-top {
+    gap: 6px;
+    padding: 0 8px;
+  }
+  .right {
+    gap: 4px;
+  }
+  .right button {
+    padding: 5px 7px;
+    font-size: 12px;
+  }
+  .bv.practicing .bv-practice {
+    left: 8px;
+    right: 8px;
+    top: auto;
+    bottom: 8px;
+    width: auto;
+    max-height: 50dvh;
+  }
+  .bv-bottom {
+    bottom: 70px;
+    left: 8px;
+    right: 8px;
+    justify-content: space-between;
+  }
+  .bv-rally {
+    left: 8px;
+    right: 8px;
+    bottom: 12px;
+    transform: none;
+    justify-content: space-between;
+  }
+  .bv-rally-bar {
+    width: auto;
+    flex: 1;
+  }
+  .bv-result {
+    font-size: 60px;
+    white-space: nowrap;
+  }
+  .toast.taunt {
+    max-width: calc(100vw - 60px);
+  }
+}

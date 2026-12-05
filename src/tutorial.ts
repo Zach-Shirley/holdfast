@@ -109,9 +109,9 @@ const STEPS: Step[] = [
       g.meter[0] = Math.max(g.meter[0], 0.5);
     },
     text: () => 'Every hit fills the <b>Rally</b> meter at the bottom (yours starts half full). Misses drain it.',
-    done: (g, v) => {
-      const b = activeBattles(g).find((x) => x.id === v.bvBattleId);
-      return !b || g.meter[0] >= 1 || g.stats[0].qteHit >= 6;
+    done: (g) => {
+      // Only a finished Eastbrook battle ends this step: stepping out of the battle view does not.
+      return !battleAt(g, 1) || g.meter[0] >= 1 || g.stats[0].qteHit >= 6;
     },
   },
   {
@@ -119,7 +119,7 @@ const STEPS: Step[] = [
     text: () =>
       'Meter full! Click <b>CHARGE!</b> to cut down a quarter of the enemy.<br><br>The meter stays with your commander between battles, so you can also save it for later.',
     pause: true,
-    done: (g, v) => g.stats[0].finishers > 0 || !activeBattles(g).some((x) => x.id === v.bvBattleId && g.meter[0] >= 1),
+    done: (g) => g.stats[0].finishers > 0 || !battleAt(g, 1) || g.meter[0] < 1,
   },
   {
     title: 'Strongholds',

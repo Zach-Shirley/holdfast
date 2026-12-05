@@ -362,20 +362,20 @@ export class BattleView {
       if (!this.practice) this.hooks.onLeave();
     });
     // Real mouse input is ignored while the demo's ghost cursor is playing.
-    this.canvas.addEventListener('mousedown', (e) => {
+    this.canvas.addEventListener('pointerdown', (e) => {
       if (e.button !== 0 || this.demo) return;
       const arrow = this.arrows.find((a) => Math.hypot(a.x - e.offsetX, a.y - e.offsetY) < 44);
       if (arrow && !this.practice) return this.hooks.onSwitch(arrow.id);
       this.mouse = { x: e.offsetX, y: e.offsetY, down: true };
       this.press();
     });
-    this.canvas.addEventListener('mousemove', (e) => {
+    this.canvas.addEventListener('pointermove', (e) => {
       if (this.demo) return;
       this.mouse.x = e.offsetX;
       this.mouse.y = e.offsetY;
       this.drag();
     });
-    window.addEventListener('mouseup', () => {
+    window.addEventListener('pointerup', () => {
       if (!this.mouse.down || this.demo) return;
       this.mouse.down = false;
       this.release();
@@ -387,6 +387,7 @@ export class BattleView {
   }
 
   show(id: number) {
+    if (this.lesson) this.endLesson();
     this.battleId = id;
     this.qte = null;
     this.gap = FIRST;
