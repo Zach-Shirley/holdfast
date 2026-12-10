@@ -374,9 +374,9 @@ export const MISSIONS: Mission[] = [
 ];
 
 /** A fresh game for a mission: its map, garrisons and rival commander; no war clock (missions keep their own time). */
-export function createMissionGame(m: Mission, commander: CommanderId): Game {
+export function createMissionGame(m: Mission, commander: CommanderId, shape: (map: GraphMap) => GraphMap = (map) => map): Game {
   const made = m.make();
-  const g = createGame(made.map, { fog: !!m.fog, noClock: true, commanders: [commander, PERSONALITIES[m.rival].commander] });
+  const g = createGame(shape(made.map), { fog: !!m.fog, noClock: true, commanders: [commander, PERSONALITIES[m.rival].commander] });
   made.owners.forEach(([owner, troops], id) => {
     if (!troops) return;
     g.nodes[id].owner = owner;

@@ -1,7 +1,7 @@
 import './style.css';
 import { PERSONALITIES, aiStep, createAi, duelReaction, type AiState, type Difficulty, type Personality } from './ai';
 import { BattleView } from './battleview';
-import { NODE_STATS, ROAD_SPEED, SPECIALS, WORLD_H, WORLD_W, generateMap, type GraphMap } from './map';
+import { NODE_STATS, ROAD_SPEED, SPECIALS, WORLD_H, WORLD_W, generateMap, standUpright, type GraphMap } from './map';
 import { MapRenderer, OWNER_COLOR, applyPalette, nodeRadius, paintBackground } from './render';
 import { prefs, savePrefs } from './prefs';
 import { Tutorial, setupTutorialGame, tutorialMap } from './tutorial';
@@ -78,6 +78,9 @@ const selected = new Set<number>();
 let box: { x0: number; y0: number; x1: number; y1: number } | null = null;
 let rallyDrag: { from: number; x: number; y: number; target: number | null } | null = null;
 let targeting: 'march' | 'inspire' | null = null;
+/** Touch screens have no right-drag, so a dock button arms the next drag as a rally route. */
+const TOUCH = matchMedia('(pointer: coarse)').matches;
+let routing = false;
 let ratio = 0.5;
 let stance: Stance = 'assault';
 
@@ -112,7 +115,7 @@ app.innerHTML = `
     <span class="dock-lbl">Stance</span>
     <div class="seg" id="stance">${(Object.keys(STANCES) as Stance[]).map((k) => `<button data-s="${k}" title="${STANCES[k].desc}">${STANCES[k].label}</button>`).join('')}</div>
     <span class="dock-lbl">Orders</span>
-    <div class="seg" id="abilities">${(Object.keys(ABILITIES) as Ability[]).map((k) => `<button data-a="${k}" title="${ABILITIES[k].desc}">${ABILITIES[k].label}<small></small></button>`).join('')}</div>
+    <div class="seg" id="abilities">${(Object.keys(ABILITIES) as Ability[]).map((k) => `<button data-a="${k}" title="${ABILITIES[k].desc}">${ABILITIES[k].label}<small></small></button>`).join('')}${TOUCH ? '<button id="btn-route" title="Then drag between two of your strongholds: new troops flow there by themselves">Route</button>' : ''}</div>
     <div class="dock-rally" id="dock-rally" title="Your rally meter. It stays with your commander between battles, so you can bank a full meter and spend the Charge where it matters."><span>Rally</span><div class="bar"><div id="dock-rally-fill"></div></div></div>
     <div class="battles" id="battle-list"></div>
   </div>
@@ -353,6 +356,8 @@ function buildSetup() {
     if (mi !== undefined) {
       campaignPick = Number(mi);
       renderCampaign();
+      // On a phone the briefing sits below the list, so bring it into view.
+      if (window.innerWidth <= 800) $('camp-brief').scrollIntoView({ behavior: 'smooth' });
     } else if (cc) {
       settings.commander = cc as CommanderId;
       renderCampaign();
@@ -487,6 +492,9 @@ function startTutorial() {
   startGame(false, true);
 }
 
+/** On a tall phone screen, stand the map on end so it fills the screen. */
+const fit = (m: GraphMap) => (window.innerWidth <= 640 && window.innerHeight > window.innerWidth ? standUpright(m) : m);
+
 function startGame(watch = false, tutorialMode = false, mission: Mission | null = null, dailyWar: DailySpec | null = null) {
   daily = dailyWar;
   if (!map) map = generateMap(settings.seed, settings.nodes);
@@ -506,7 +514,7 @@ function startGame(watch = false, tutorialMode = false, mission: Mission | null 
   // No fog while watching: an observer sees the whole war.
   if (tutorialMode) {
     rival = 'turtle';
-    game = createGame(tutorialMap(), { noClock: true, commanders: [settings.commander, 'none'] });
+    game = createGame(fit(tutorialMap()), { noClock: true, commanders: [settings.commander, 'none'] });
     setupTutorialGame(game);
     tutorial = new Tutorial(app, () => toast('Tutorial skipped: the war carries on', 'skip'));
     // The lessons assume the default send amount and stance.
@@ -515,11 +523,11 @@ function startGame(watch = false, tutorialMode = false, mission: Mission | null 
   } else if (mission) {
     // A campaign mission: its own map, garrisons, rival and objective; no war clock.
     rival = mission.rival;
-    game = createMissionGame(mission, settings.commander);
+    game = createMissionGame(mission, settings.commander, fit);
     campaign = new CampaignRun(app, mission, game, (text) => toast(text, `camp:${text}`, false, true));
   } else if (daily) {
-    game = createGame(generateMap(daily.seed, daily.nodes), { fog: daily.fog, commanders: [settings.commander, PERSONALITIES[rival].commander] });
-  } else game = createGame(map, { fog: !watch && settings.fog === 'on', commanders: [myCommander, PERSONALITIES[rival].commander] });
+    game = createGame(fit(generateMap(daily.seed, daily.nodes)), { fog: daily.fog, commanders: [settings.commander, PERSONALITIES[rival].commander] });
+  } else game = createGame(fit(map), { fog: !watch && settings.fog === 'on', commanders: [myCommander, PERSONALITIES[rival].commander] });
   bv.spectating = watch;
   bv.teach = tutorialMode;
   // In the campaign, events you have never tried are demonstrated the first time they come up.
@@ -535,6 +543,9 @@ function startGame(watch = false, tutorialMode = false, mission: Mission | null 
   targeting = null;
   ai = createAi(1, tutorialMode ? 'easy' : mission ? mission.difficulty : daily ? daily.difficulty : settings.difficulty, daily ? daily.seed : settings.seed, true, rival);
   renderer.setMap(game.map);
+  reserve = { top: 62, bottom: 84 };
+  routing = false;
+  if (TOUCH) $('btn-route').classList.remove('on');
   onResize();
   paused = false;
   acc = 0;
@@ -588,8 +599,11 @@ function showEnd() {
   const endStars = $('end-stars');
   endStars.classList.toggle('hidden', !campaign);
   $('next-mission').classList.add('hidden');
-  $('rematch').textContent = campaign ? 'Retry mission' : daily ? "Retry today's war" : 'Rematch (same map)';
-  $('newgame').textContent = campaign ? 'Campaign' : 'New war';
+  $('rematch').textContent = tutorial ? 'Replay tutorial' : campaign ? 'Retry mission' : daily ? "Retry today's war" : 'Rematch (same map)';
+  // After the tutorial the campaign is the natural next step.
+  $('newgame').textContent = tutorial ? 'Start the campaign' : campaign ? 'Campaign' : 'New war';
+  $('newgame').classList.toggle('primary', !!tutorial);
+  $('rematch').classList.toggle('primary', !tutorial);
   if (daily) {
     const record = saveDaily(daily.date, won, game.time);
     const best = dailyResults[daily.date].best;
@@ -661,7 +675,8 @@ function useTargeted(sx: number, sy: number) {
 
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 canvas.addEventListener('pointerdown', (e) => {
-  if (!game || game.winner !== null) return;
+  if (!game || game.winner !== null || !e.isPrimary) return;
+  hover = renderer.nodeAt(game, e.offsetX, e.offsetY);
   if (spectating) {
     if (e.button !== 0) return;
     const bid = renderer.battleAt(game, e.offsetX, e.offsetY);
@@ -678,7 +693,7 @@ canvas.addEventListener('pointerdown', (e) => {
     return;
   }
   const n = renderer.nodeAt(game, x, y);
-  if (e.button === 2) {
+  if (e.button === 2 || (routing && n !== null && game.nodes[n].owner === 0)) {
     // Right-drag between your strongholds sets a rally route; right-click clears it.
     if (n !== null && game.nodes[n].owner === 0) rallyDrag = { from: n, x, y, target: null };
     return;
@@ -696,7 +711,7 @@ canvas.addEventListener('pointerdown', (e) => {
     .map((c) => ({ c, d: Math.hypot(columnPos(game!, c).x - w.x, columnPos(game!, c).y - w.y) }))
     .sort((p, q) => p.d - q.d)[0];
   const nodeDist = n !== null ? Math.hypot(game.map.nodes[n].x - w.x, game.map.nodes[n].y - w.y) : Infinity;
-  if (col && col.d < 34 && col.d < nodeDist && reverseColumn(game, 0, col.c.id)) {
+  if (col && col.d < Math.max(34, 18 / renderer.scale) && col.d < nodeDist && reverseColumn(game, 0, col.c.id)) {
     sfx('retreat');
     tutorial?.notify('reverse');
     toast(`Column turned back toward ${game.map.nodes[col.c.path[0]].name}`, 'reverse');
@@ -711,12 +726,16 @@ canvas.addEventListener('pointerdown', (e) => {
     enterBattle(node.battleId);
     return;
   }
-  if (node.owner !== 0) return;
+  if (node.owner !== 0) {
+    // Touch has no hover: press a stronghold to read about it.
+    if (TOUCH) updateTip(x, y);
+    return;
+  }
   if (!selected.has(n)) selected.clear();
   drag = { from: n, x, y, target: null, amount: dragAmount(n) };
 });
 canvas.addEventListener('pointermove', (e) => {
-  if (!game) return;
+  if (!game || !e.isPrimary) return;
   hover = renderer.nodeAt(game, e.offsetX, e.offsetY);
   if (drag) {
     drag.x = e.offsetX;
@@ -735,7 +754,12 @@ canvas.addEventListener('pointermove', (e) => {
   }
   updateTip(e.offsetX, e.offsetY);
 });
-window.addEventListener('pointerup', () => {
+// A drag the browser takes over (a system gesture, a call) is dropped, not sent.
+window.addEventListener('pointercancel', () => {
+  drag = rallyDrag = box = null;
+});
+window.addEventListener('pointerup', (e) => {
+  if (!e.isPrimary) return;
   if (!game) {
     drag = rallyDrag = box = null;
     return;
@@ -750,6 +774,8 @@ window.addEventListener('pointerup', () => {
     else sfx('send');
   }
   if (rallyDrag) {
+    routing = false;
+    if (TOUCH) $('btn-route').classList.remove('on');
     const same = hover === rallyDrag.from;
     if (rallyDrag.target !== null) {
       setRally(game, 0, rallyDrag.from, rallyDrag.target);
@@ -818,7 +844,7 @@ function setStance(s: Stance) {
 }
 document.querySelectorAll<HTMLElement>('#stance button').forEach((b) => b.addEventListener('click', () => setStance(b.dataset.s as Stance)));
 setStance('assault');
-document.querySelectorAll<HTMLElement>('#abilities button').forEach((b) =>
+document.querySelectorAll<HTMLElement>('#abilities [data-a]').forEach((b) =>
   b.addEventListener('click', () => {
     if (!game) return;
     const a = b.dataset.a as Ability;
@@ -831,6 +857,12 @@ document.querySelectorAll<HTMLElement>('#abilities button').forEach((b) =>
     if (targeting) toast(a === 'march' ? 'Forced March: click one of your marching columns' : 'Inspire: click one of your battles', 'tgt');
   }),
 );
+if (TOUCH)
+  $('btn-route').addEventListener('click', () => {
+    routing = !routing;
+    $('btn-route').classList.toggle('on', routing);
+    if (routing) toast('Rally route: drag from one of your strongholds to another (tap one to clear its route)', 'route', true);
+  });
 $('battle-list').addEventListener('click', (e) => {
   const id = (e.target as HTMLElement).closest<HTMLElement>('[data-bid]')?.dataset.bid;
   if (id) enterBattle(Number(id));
@@ -879,9 +911,10 @@ $('next-mission').addEventListener('click', () => {
 $('newgame').addEventListener('click', () => {
   $('spectator').classList.add('hidden');
   bv.spectating = false;
+  const fromTutorial = !!tutorial;
   tutorial?.destroy();
   tutorial = null;
-  const fromCampaign = !!campaign;
+  const fromCampaign = !!campaign || fromTutorial;
   campaign?.destroy();
   campaign = null;
   if (fromCampaign) {
@@ -968,7 +1001,7 @@ function updateHud(g: Game) {
   $('dock-rally-fill').style.width = `${g.meter[0] * 100}%`;
   $('dock-rally').classList.toggle('full', g.meter[0] >= 1);
   $('dock-rally').querySelector('span')!.textContent = g.meter[0] >= 1 ? 'Charge ready' : 'Rally';
-  document.querySelectorAll<HTMLButtonElement>('#abilities button').forEach((b) => {
+  document.querySelectorAll<HTMLButtonElement>('#abilities [data-a]').forEach((b) => {
     const a = b.dataset.a as Ability;
     const wait = Math.ceil(g.abilityReady[0][a] - g.time);
     b.disabled = wait > 0;
@@ -1018,8 +1051,27 @@ function updateHud(g: Game) {
 
 // ---------- Loop ----------
 
+/** Phones: how much of the screen the panels above and below the map take. */
+let reserve = { top: 62, bottom: 84 };
+const narrow = () => window.innerWidth <= 640;
+
+/** Keep the map clear of the coach or objective panel above it and the dock below (phones only). */
+function reserveSpace() {
+  if (!narrow() || drag || rallyDrag || box || bv.open) return;
+  const edge = (sel: string) => document.querySelector<HTMLElement>(sel);
+  const shown = [edge('.coach:not(.hidden)'), edge('.objective:not(.hidden)')].map((el) => el?.getBoundingClientRect().bottom ?? 0);
+  const bar = edge('#dock:not(.hidden)') ?? edge('#spectator:not(.hidden)');
+  const top = Math.max(62, ...shown.map((b) => Math.min(b + 6, window.innerHeight * 0.42)));
+  const bottom = Math.max(reserve.bottom, bar ? window.innerHeight - bar.getBoundingClientRect().top + 6 : 0);
+  if (Math.abs(top - reserve.top) > 1 || bottom - reserve.bottom > 1) {
+    reserve = { top, bottom };
+    onResize();
+  }
+}
+
 function onResize() {
-  renderer.resize(window.innerWidth, window.innerHeight);
+  if (narrow()) renderer.resize(window.innerWidth, window.innerHeight, reserve.top, reserve.bottom);
+  else renderer.resize(window.innerWidth, window.innerHeight);
   if (bv.open) bv.resize();
 }
 window.addEventListener('resize', onResize);
@@ -1072,6 +1124,7 @@ function tick(dt: number) {
   updateHud(game);
   tutorial?.update(game, { bvOpen: bv.open, bvBattleId: bv.battleId });
   campaign?.update(game, bv.open);
+  reserveSpace();
   if (game.winner !== null) {
     if (endShownAt < 0) endShownAt = now;
     if (now - endShownAt > 1.5 && $('end').classList.contains('hidden')) showEnd();

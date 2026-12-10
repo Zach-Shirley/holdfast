@@ -1,4 +1,4 @@
-import { NODE_STATS, SPECIALS, WORLD_H, WORLD_W, type GraphMap, type MapNode } from './map';
+import { NODE_STATS, SPECIALS, worldSize, type GraphMap, type MapNode } from './map';
 import { fbm, makeNoise, mulberry32 } from './rng';
 import { VISION_BATTLE, VISION_COLUMN, VISION_NODE, VISION_TOWER, activeBattles, canSee, closeTo, columnPos, roughly, inDuel, knownNode, sideOf, type Battle, type Game, type Owner } from './sim';
 
@@ -27,16 +27,20 @@ export function applyPalette(name: keyof typeof PALETTES) {
   root.setProperty('--p1-light', p.l[1]);
 }
 
+/** Strongholds and their labels are drawn larger on upright (phone) maps. */
+let big = 1;
+
 export function nodeRadius(n: MapNode) {
-  return n.kind === 'capital' ? 44 : n.kind === 'fort' ? 38 : 33;
+  return (n.kind === 'capital' ? 44 : n.kind === 'fort' ? 38 : 33) * big;
 }
 
 /** Painted, dark map backdrop at world resolution. */
 export function paintBackground(m: GraphMap): HTMLCanvasElement {
   const c = document.createElement('canvas');
   const S = 0.5; // paint at half resolution; scaling up softens it nicely
-  c.width = WORLD_W * S;
-  c.height = WORLD_H * S;
+  const size = worldSize(m);
+  c.width = size.w * S;
+  c.height = size.h * S;
   const ctx = c.getContext('2d')!;
   const img = ctx.createImageData(c.width, c.height);
   const rng = mulberry32(m.seed ^ 0xbeef);
@@ -89,6 +93,7 @@ export class MapRenderer {
   readonly ctx: CanvasRenderingContext2D;
   private bg: HTMLCanvasElement | null = null;
   scale = 1;
+  private world = { w: 1600, h: 900 };
   ox = 0;
   oy = 0;
   width = 0;
@@ -106,6 +111,8 @@ export class MapRenderer {
   setMap(m: GraphMap) {
     this.dust = [];
     this.bg = paintBackground(m);
+    this.world = worldSize(m);
+    big = m.upright ? 1.4 : 1;
   }
 
   resize(w: number, h: number, top = 70, bottom = 84) {
@@ -116,10 +123,11 @@ export class MapRenderer {
     this.canvas.height = Math.round(h * this.dpr);
     this.canvas.style.width = `${w}px`;
     this.canvas.style.height = `${h}px`;
-    const pad = 24;
-    this.scale = Math.min((w - pad * 2) / WORLD_W, (h - top - bottom - pad) / WORLD_H);
-    this.ox = (w - WORLD_W * this.scale) / 2;
-    this.oy = top + (h - top - bottom - WORLD_H * this.scale) / 2;
+    const pad = w <= 640 ? 8 : 24;
+    const W = this.world;
+    this.scale = Math.max(0.1, Math.min((w - pad * 2) / W.w, (h - top - bottom - pad) / W.h));
+    this.ox = (w - W.w * this.scale) / 2;
+    this.oy = top + (h - top - bottom - W.h * this.scale) / 2;
   }
 
   w2s(x: number, y: number) {
@@ -132,8 +140,17 @@ export class MapRenderer {
 
   nodeAt(g: Game, sx: number, sy: number): number | null {
     const w = this.s2w(sx, sy);
-    for (const n of g.map.nodes) if (Math.hypot(n.x - w.x, n.y - w.y) <= nodeRadius(n) + 10) return n.id;
-    return null;
+    // The nearest stronghold in reach; never a smaller target than a fingertip.
+    let best: number | null = null;
+    let bestD = Infinity;
+    for (const n of g.map.nodes) {
+      const d = Math.hypot(n.x - w.x, n.y - w.y);
+      if (d <= Math.max(nodeRadius(n) + 10, 24 / this.scale) && d < bestD) {
+        best = n.id;
+        bestD = d;
+      }
+    }
+    return best;
   }
 
   /** Battle marker hit test (road battles, and the swords badge above node battles). */
@@ -141,7 +158,7 @@ export class MapRenderer {
     const w = this.s2w(sx, sy);
     for (const b of activeBattles(g)) {
       const p = this.markerPos(g, b);
-      if (Math.hypot(p.x - w.x, p.y - w.y) <= 42) return b.id;
+      if (Math.hypot(p.x - w.x, p.y - w.y) <= Math.max(42, 22 / this.scale)) return b.id;
     }
     return null;
   }
@@ -161,7 +178,7 @@ export class MapRenderer {
     ctx.setTransform(this.dpr * this.scale, 0, 0, this.dpr * this.scale, this.dpr * this.ox, this.dpr * this.oy);
     if (this.bg) {
       ctx.imageSmoothingEnabled = true;
-      ctx.drawImage(this.bg, 0, 0, WORLD_W, WORLD_H);
+      ctx.drawImage(this.bg, 0, 0, this.world.w, this.world.h);
     }
 
     // Roads: dirt, marsh (slow, green and broken) or paved (fast, pale stone).
@@ -200,7 +217,7 @@ export class MapRenderer {
     const fogged = g.fog && g.spyUntil[0] <= g.time;
     if (fogged) {
       ctx.imageSmoothingEnabled = true;
-      ctx.drawImage(this.fogLayer(g), 0, 0, WORLD_W, WORLD_H);
+      ctx.drawImage(this.fogLayer(g), 0, 0, this.world.w, this.world.h);
     }
     const visible = (x: number, y: number) => canSee(g, 0, x, y);
 
@@ -415,8 +432,8 @@ export class MapRenderer {
   private fogLayer(g: Game): HTMLCanvasElement {
     const k = 0.25;
     const c = this.fogCanvas ?? document.createElement('canvas');
-    c.width = WORLD_W * k;
-    c.height = WORLD_H * k;
+    c.width = this.world.w * k;
+    c.height = this.world.h * k;
     const ctx = c.getContext('2d')!;
     ctx.globalCompositeOperation = 'source-over';
     ctx.clearRect(0, 0, c.width, c.height);
@@ -472,7 +489,7 @@ export class MapRenderer {
 
   private pill(text: string, x: number, y: number, owner: Owner) {
     const { ctx } = this;
-    ctx.font = '700 21px "Chakra Petch", sans-serif';
+    ctx.font = `700 ${21 * big}px "Chakra Petch", sans-serif`;
     const w = ctx.measureText(text).width + 18;
     ctx.fillStyle = 'rgba(8,8,10,0.85)';
     ctx.strokeStyle = OWNER_COLOR[owner];
@@ -537,19 +554,24 @@ export class MapRenderer {
     ctx.arc(n.x, n.y, r + 7, -Math.PI / 2, -Math.PI / 2 + Math.min(1, st.troops / cap) * Math.PI * 2);
     ctx.stroke();
     // Kind icon above the number.
+    ctx.save();
+    ctx.translate(n.x, n.y);
+    ctx.scale(big, big);
+    ctx.translate(-n.x, -n.y);
     this.kindIcon(n, OWNER_LIGHT[own]);
+    ctx.restore();
     // Garrison number.
     ctx.fillStyle = '#fff';
-    ctx.font = `700 ${n.kind === 'capital' ? 32 : 28}px "Chakra Petch", sans-serif`;
+    ctx.font = `700 ${(n.kind === 'capital' ? 32 : 28) * big}px "Chakra Petch", sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     const label = !known.live ? `${Math.floor(known.troops)}?` : st.battleId !== null ? '⚔' : known.exact ? String(Math.floor(st.troops)) : `~${known.troops}`;
-    ctx.fillText(label, n.x, n.y + 6);
+    ctx.fillText(label, n.x, n.y + 6 * big);
     ctx.textBaseline = 'alphabetic';
     // Name.
-    ctx.font = '700 20px "Chakra Petch", sans-serif';
+    ctx.font = `700 ${20 * big}px "Chakra Petch", sans-serif`;
     ctx.fillStyle = 'rgba(241,230,232,0.82)';
-    ctx.fillText(n.name.toUpperCase(), n.x, n.y + r + 30);
+    ctx.fillText(n.name.toUpperCase(), n.x, n.y + r + 30 * big);
     ctx.globalAlpha = 1;
     // Special stronghold badge.
     // Watchtowers only matter under fog of war, so their badge only shows there.

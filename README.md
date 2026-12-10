@@ -2,9 +2,9 @@
 
 A small real-time strategy game about **where to spend your attention**. Two realms fight over 6–16 strongholds joined by roads. You send troops down the roads as columns. When armies meet, a battle starts. Left alone, numbers decide it. Step inside and mouse-driven quick-time events swing the fight. But the battle view hides the map, and you can only be in one battle at a time. The enemy commander has the same limit, and its flag shows where it is.
 
-**Status: playable prototype** (single player vs AI, desktop browser, mouse). It has a ten-mission campaign, a Daily War, a tutorial, Training with a high-score Gauntlet, nine quick-time events, five commanders, four AI rivals, fog of war and an AI-vs-AI watch mode. There's no online play, mobile support or license yet (see [Known limitations](#known-limitations)).
+**Status: playable prototype** (single player vs AI, in a desktop or phone browser). It has a ten-mission campaign, a Daily War, a tutorial, Training with a high-score Gauntlet, nine quick-time events, five commanders, four AI rivals, fog of war and an AI-vs-AI watch mode. There's no online play or license yet (see [Known limitations](#known-limitations)).
 
-**Play:** https://holdfast-umber.vercel.app (desktop browser, mouse). Every push to `main` redeploys it.
+**Play:** https://holdfast-umber.vercel.app (mouse or touch). Every push to `main` redeploys it.
 
 ![The map: strongholds, roads, marching columns and a battle marker with both commanders' flags](docs/map.jpg)
 ![Inside a battle: the tutorial demonstrating a Volley quick-time event with a ghost cursor](docs/battle.jpg)
@@ -27,7 +27,7 @@ A small real-time strategy game about **where to spend your attention**. Two rea
 5. **Win** by taking the enemy capital. A 12-minute clock breaks deadlocks.
 
 Other controls:
-- **Right-drag:** set a rally route that forwards new troops automatically.
+- **Right-drag:** set a rally route that forwards new troops automatically. On touch, tap **Route** in the bottom bar, then drag.
 - **Click a column:** turn it back.
 - **Orders:** March, Inspire and Spy.
 - **Training:** practise any event on its own, or run the **Gauntlet**: every event in random order, faster with each hit, until three misses. Best score and a per-event record (hit rate, best streak) are kept in the browser.
@@ -87,11 +87,12 @@ It's a static site built with Vite, TypeScript and Canvas 2D. It has no backend 
   - Gauntlet: a full run through every event to a saved best score; Battering Ram, Shield Wall and Arrow Storm drawn and completed (every time) in Training demos.
   - Daily War: today's conditions on the start screen, a game on today's map, and the result and streak on the end screen.
   - Watch mode, settings, fog and the end screen.
+  - Phone (emulated touch, 375 x 812): the whole tutorial, Mission 1 and a skirmish played in real time by a scripted player using real touch events.
   - No console errors.
 - **Human testing:** Zach played several wars (for example 8 strongholds against the Turtle rival) and his feedback drove the tuning: 2.5× quick-time power, 20% longer fights, more Pursuits, the eased Archer ring and the banked Charge.
 - **Never tested:**
   - other people (strangers, new players)
-  - mobile or touch
+  - a real phone (touch has only been played in an emulated 375 x 812 browser)
   - browsers other than Chromium
   - screen readers
   - audio on a wide range of devices
@@ -100,7 +101,7 @@ It's a static site built with Vite, TypeScript and Canvas 2D. It has no backend 
 
 ## Known limitations
 
-- **Desktop and mouse only.** The layout gets cramped below about 1000 px wide, and touch input isn't supported.
+- **Phones are new.** The map stands upright on tall screens and every action works by touch, but it has only been tested in an emulated phone browser, not on a real device.
 - **The AI is decent, not clever.** It values ground and attacks where your commander isn't, but a patient player can out-think it.
 - **No online play yet.** The simulation is deterministic and every action is a command, so online 1v1 by lockstep is planned, but it isn't built.
 - **Campaign progress lives in one browser.** Clearing site data resets it, and it doesn't sync between devices.

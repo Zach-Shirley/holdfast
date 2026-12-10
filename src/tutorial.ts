@@ -75,7 +75,7 @@ const marching = (g: Game) => g.columns.some((c) => c.owner === 0);
 const STEPS: Step[] = [
   {
     title: 'Welcome to Holdfast',
-    text: () => 'This is <b>Westhold</b>, your capital. The number is its garrison, and it grows over time.<br><br>You win by taking <b>Ironmere</b>, the enemy capital in the east.',
+    text: () => 'This is <b>Westhold</b>, your capital. The number is its garrison, and it grows over time.<br><br>You win by taking <b>Ironmere</b>, the enemy capital at the far end.',
     next: 'Next',
     pause: true,
     highlight: () => [0, 5],
@@ -143,7 +143,9 @@ const STEPS: Step[] = [
   },
   {
     title: 'Rally routes',
-    text: () => '<b>Right-drag</b> from Westhold to Eastbrook. New troops will flow there by themselves (green arrow). Right-click to clear it.',
+    text: () => (matchMedia('(pointer: coarse)').matches
+        ? 'Tap <b>Route</b> in the bottom bar, then drag from Westhold to Eastbrook.'
+        : '<b>Right-drag</b> from Westhold to Eastbrook.') + ' New troops will flow there by themselves (green arrow).',
     done: (g) => g.nodes.some((n) => n.owner === 0 && n.rallyTo !== null),
     highlight: () => [0, 1],
   },
@@ -163,7 +165,8 @@ const STEPS: Step[] = [
     title: 'The enemy strikes',
     enter: (g, t) => {
       // A scripted enemy attack on whichever of your strongholds is nearest to them.
-      const mine = g.nodes.filter((n) => n.owner === 0).sort((a, b) => g.map.nodes[b.id].x - g.map.nodes[a.id].x);
+      const gap = (id: number) => Math.hypot(g.map.nodes[id].x - g.map.nodes[5].x, g.map.nodes[id].y - g.map.nodes[5].y);
+      const mine = g.nodes.filter((n) => n.owner === 0).sort((a, b) => gap(a.id) - gap(b.id));
       const target = mine[0]?.id ?? 0;
       t.attackTarget = target;
       g.nodes[5].troops = Math.max(g.nodes[5].troops, 40);

@@ -40,6 +40,16 @@ export interface GraphMap {
   mirror: number[];
   capitals: [number, number];
   seed: number;
+  /** Stood on end for a tall screen: 900 x 1600 world units instead of 1600 x 900. */
+  upright?: boolean;
+}
+
+/** World size of a map. */
+export const worldSize = (m: GraphMap) => (m.upright ? { w: WORLD_H, h: WORLD_W } : { w: WORLD_W, h: WORLD_H });
+
+/** The same map turned a quarter: your side at the bottom. Distances, roads and rules are unchanged. */
+export function standUpright(m: GraphMap): GraphMap {
+  return { ...m, upright: true, nodes: m.nodes.map((n) => ({ ...n, x: n.y, y: WORLD_W - n.x })) };
 }
 
 export const WORLD_W = 1600;

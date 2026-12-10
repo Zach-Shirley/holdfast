@@ -363,14 +363,14 @@ export class BattleView {
     });
     // Real mouse input is ignored while the demo's ghost cursor is playing.
     this.canvas.addEventListener('pointerdown', (e) => {
-      if (e.button !== 0 || this.demo) return;
+      if (e.button !== 0 || this.demo || !e.isPrimary) return;
       const arrow = this.arrows.find((a) => Math.hypot(a.x - e.offsetX, a.y - e.offsetY) < 44);
       if (arrow && !this.practice) return this.hooks.onSwitch(arrow.id);
       this.mouse = { x: e.offsetX, y: e.offsetY, down: true };
       this.press();
     });
     this.canvas.addEventListener('pointermove', (e) => {
-      if (this.demo) return;
+      if (this.demo || !e.isPrimary) return;
       this.mouse.x = e.offsetX;
       this.mouse.y = e.offsetY;
       this.drag();
@@ -526,6 +526,7 @@ export class BattleView {
 
   /** Play area for quick-time events: the middle of the screen, clear of the HUD. */
   private area() {
+    if (this.w <= 640) return this.practice ? { x0: this.w * 0.08, x1: this.w * 0.92, y0: this.h * 0.08, y1: this.h * 0.44 } : { x0: this.w * 0.08, x1: this.w * 0.92, y0: this.h * 0.42, y1: this.h * 0.78 };
     if (this.practice) return { x0: this.w * 0.06, x1: this.w - 420, y0: this.h * 0.16, y1: this.h * 0.86 };
     return { x0: this.w * 0.2, x1: this.w * 0.75, y0: this.h * 0.3, y1: this.h * 0.8 };
   }
@@ -606,7 +607,8 @@ export class BattleView {
         t: 0,
         runners: [0, 1, 2].map((i) => {
           const ang = -0.9 + i * 0.9 + (Math.random() - 0.5) * 0.4;
-          const speed = 150 + i * 45 + Math.random() * 40;
+          // Runners cross a narrow screen in the same time as a wide one.
+          const speed = (150 + i * 45 + Math.random() * 40) * Math.max(0.45, Math.min(1, this.w / 900));
           return { x: c.x + (Math.random() - 0.5) * 60, y: c.y + (Math.random() - 0.5) * 60, vx: Math.cos(ang) * speed, vy: Math.sin(ang) * speed * 0.7, hit: false };
         }),
       };
@@ -635,11 +637,11 @@ export class BattleView {
       this.qte = { kind, t: 0, ground: a.y1 - 20, arrows: xs.map((x, i) => ({ x, at: at[i], hit: false, landed: false })) };
     } else if (kind === 'ram') {
       const c = this.center();
-      this.qte = { kind, t: 0, x: c.x - 60 + (Math.random() - 0.5) * 80, y: c.y + 10, next: 0, struck: -9 };
+      this.qte = { kind, t: 0, x: c.x - 60 * Math.min(1, this.w / 900) + (Math.random() - 0.5) * Math.min(80, this.w * 0.08), y: c.y + 10, next: 0, struck: -9 };
     } else {
       const c = this.center();
       const ang = Math.random() * Math.PI * 2;
-      const len = 120 + Math.random() * 60;
+      const len = Math.min(120 + Math.random() * 60, (a.x1 - a.x0) / 2 - 20, (a.y1 - a.y0) / 2);
       this.qte = { kind, t: 0, ax: c.x - Math.cos(ang) * len, ay: c.y - Math.sin(ang) * len, bx: c.x + Math.cos(ang) * len, by: c.y + Math.sin(ang) * len, grabbed: false, trail: [] };
     }
   }
@@ -714,7 +716,7 @@ export class BattleView {
 
   private parryPos(q: Extract<Qte, { kind: 'parry' }>) {
     const c = this.center();
-    const D = Math.min(this.w, this.h) * 0.42;
+    const D = Math.min(this.w, this.h) * (this.w <= 640 ? 0.33 : 0.38);
     const d = D * (1 - q.t / PARRY_TIME) + 46;
     return { x: c.x + Math.cos(q.ang) * d, y: c.y + Math.sin(q.ang) * d };
   }
@@ -1064,6 +1066,10 @@ export class BattleView {
     this.drawScene(this.practice ? null : g, b);
     this.drawQte();
     for (const f of this.floaters) {
+      // Keep the words on the screen when the event was near an edge.
+      ctx.font = f.small ? '600 17px "Chakra Petch", sans-serif' : '700 24px "Chakra Petch", sans-serif';
+      const half = Math.min(this.w / 2, ctx.measureText(f.text).width / 2 + 14);
+      const fx = Math.max(half, Math.min(this.w - half, f.x));
       const life = f.small ? 2.2 : 1.3;
       ctx.globalAlpha = Math.max(0, 1 - f.t / life);
       ctx.textAlign = 'center';
@@ -1073,14 +1079,14 @@ export class BattleView {
         const y = f.y - 40 - f.t * 12;
         ctx.fillStyle = 'rgba(0,0,0,0.7)';
         ctx.beginPath();
-        ctx.roundRect(f.x - w / 2, y - 19, w, 27, 13);
+        ctx.roundRect(fx - w / 2, y - 19, w, 27, 13);
         ctx.fill();
         ctx.fillStyle = f.hint ? '#e9d7c9' : '#ff9a9a';
-        ctx.fillText(f.text, f.x, y);
+        ctx.fillText(f.text, fx, y, this.w - 16);
       } else {
         ctx.font = '700 24px "Chakra Petch", sans-serif';
         ctx.fillStyle = f.good ? '#ffd27a' : '#ff8a8a';
-        ctx.fillText(f.text, f.x, f.y - 40 - f.t * 40);
+        ctx.fillText(f.text, fx, f.y - 40 - f.t * 40, this.w - 16);
       }
       ctx.globalAlpha = 1;
     }
@@ -1610,7 +1616,12 @@ export class BattleView {
     ctx.font = '700 14px "Chakra Petch", sans-serif';
     ctx.textAlign = 'center';
     ctx.fillStyle = 'rgba(0,0,0,0.6)';
-    const w = ctx.measureText(text).width + 20;
+    let w = ctx.measureText(text).width + 20;
+    if (w > this.w - 12) {
+      ctx.font = `700 ${Math.floor((14 * (this.w - 32)) / (w - 20))}px "Chakra Petch", sans-serif`;
+      w = ctx.measureText(text).width + 20;
+    }
+    x = Math.max(w / 2 + 4, Math.min(this.w - w / 2 - 4, x));
     ctx.beginPath();
     ctx.roundRect(x - w / 2, y - 16, w, 24, 12);
     ctx.fill();
