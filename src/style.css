@@ -1761,3 +1761,18 @@ body:has(.bv:not(.hidden) .bv-lesson:not(.hidden)) .coach {
     display: none;
   }
 }
+
+/* An unfinished war, offered on the start screen. */
+.resume-row {
+  background: rgba(255, 209, 102, 0.14);
+}
+.resume-row.hidden {
+  display: none;
+}
+.resume-row button + button {
+  margin-left: 0;
+}
+.panel.setup > .resume-row {
+  order: -2;
+  margin: 0 0 18px;
+}

@@ -717,7 +717,12 @@ export class BattleView {
   private parryPos(q: Extract<Qte, { kind: 'parry' }>) {
     const c = this.center();
     const D = Math.min(this.w, this.h) * (this.w <= 640 ? 0.33 : 0.38);
-    const d = D * (1 - q.t / PARRY_TIME) + 46;
+    // Never start behind the HUD: stop the flight path short of the top bar and the rally meter.
+    const [dx, dy] = [Math.cos(q.ang), Math.sin(q.ang)];
+    const room = dy > 0 ? (this.h - (this.w <= 640 ? 150 : 110) - c.y) / dy : dy < 0 ? (c.y - 120) / -dy : Infinity;
+    const side = dx ? (dx > 0 ? this.w - 30 - c.x : c.x - 30) / Math.abs(dx) : Infinity;
+    const start = Math.max(70, Math.min(D + 46, room, side));
+    const d = (start - 46) * (1 - q.t / PARRY_TIME) + 46;
     return { x: c.x + Math.cos(q.ang) * d, y: c.y + Math.sin(q.ang) * d };
   }
 

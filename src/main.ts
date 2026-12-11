@@ -7,6 +7,7 @@ import { prefs, savePrefs } from './prefs';
 import { Tutorial, setupTutorialGame, tutorialMap } from './tutorial';
 import { CampaignRun, MISSIONS, createMissionGame, starsFor, type Mission } from './campaign';
 import { campaignStars, dailyResults, dailyStreak, saveDaily, saveStars } from './records';
+import { clearWar, loadWar, packAi, saveWar, unpackAi, type SavedWar } from './savedwar';
 import { todaysWar, type DailySpec } from './daily';
 import { applyVolume, audioSettings, audioState, initAudio, setIntensity, setMusic, sfx } from './sound';
 import {
@@ -136,6 +137,7 @@ app.innerHTML = `
     <div class="panel setup">
       <div class="title">HOLDFAST</div>
       <p class="sub">A real-time war over a handful of strongholds. Send columns down the roads. When armies meet, a battle starts, and you can only fight in one of them at a time.</p>
+      <div class="daily-row resume-row hidden" id="resume-row"></div>
       <div class="setup-grid">
         <div>
           <h3>Strongholds</h3>
@@ -344,6 +346,14 @@ function buildSetup() {
   $('daily-row').addEventListener('click', (e) => {
     if ((e.target as HTMLElement).id === 'daily-start') startGame(false, false, null, todaysWar());
   });
+  $('resume-row').addEventListener('click', (e) => {
+    const id = (e.target as HTMLElement).id;
+    if (id === 'resume-war') resumeWar();
+    else if (id === 'resume-drop') {
+      clearWar();
+      renderResume();
+    }
+  });
   $('camp-back').addEventListener('click', () => {
     $('campaign').classList.add('hidden');
     refreshSetup(false);
@@ -439,7 +449,56 @@ function renderDaily() {
   $('daily-row').innerHTML = `<span class="daily-tag">Daily war</span><span>${d.nodes} strongholds vs <b>${p.name}</b> (${p.label}) · ${d.difficulty}${d.fog ? ' · fog' : ''}</span><span class="muted">${res?.best != null ? `Your best today: <b>${mmss(res.best)}</b>` : res ? `${res.tries} tr${res.tries > 1 ? 'ies' : 'y'}, not won yet` : 'Same war for everyone today'}${streak ? ` · ${streak}-day streak` : ''}</span><button id="daily-start">Play today's war</button>`;
 }
 
+/** The start screen's "war in progress" line, after a reload or a closed tab. */
+function renderResume() {
+  const w = loadWar();
+  $('resume-row').classList.toggle('hidden', !w);
+  if (!w) return;
+  const m = MISSIONS.find((x) => x.id === w.missionId);
+  const held = w.game.nodes.filter((n) => n.owner === 0).length;
+  const what = m ? `Campaign: ${m.title}` : w.daily ? `Daily war of ${w.daily.date}` : `War against ${PERSONALITIES[w.rival].name}`;
+  $('resume-row').innerHTML = `<span class="daily-tag">Unfinished war</span><span><b>${what}</b></span><span class="muted">${mmss(w.game.time)} in · ${held} stronghold${held === 1 ? '' : 's'} held</span><button class="primary" id="resume-war">Resume war</button><button id="resume-drop">Discard</button>`;
+}
+
+/** Pick up the saved war where it stopped, paused so you can find your feet. */
+function resumeWar() {
+  const w = loadWar();
+  if (!w) return renderResume();
+  Object.assign(settings, { nodes: w.nodes, seed: w.seed, difficulty: w.difficulty, fog: w.fog, commander: w.commander, rival: w.rivalPick });
+  map = generateMap(w.seed, w.nodes);
+  const mission = MISSIONS.find((x) => x.id === w.missionId) ?? null;
+  if (mission) campaignPick = MISSIONS.indexOf(mission);
+  startGame(false, false, mission, w.daily, w);
+  togglePause();
+}
+
+/** Keep the war in progress in this browser (not the tutorial, and not a war you only watch). */
+function keepWar() {
+  if (!game || !ai || spectating || tutorial || game.winner !== null) return;
+  saveWar({
+    v: 1,
+    // A reload always comes back to the map, so your commander is in no battle.
+    game: { ...game, presence: [null, game.presence[1]] },
+    ai: packAi(ai),
+    rival,
+    missionId: campaign?.mission.id ?? null,
+    campaign: campaign?.snapshot() ?? null,
+    daily,
+    commander: game.commanders[0],
+    nodes: settings.nodes,
+    seed: settings.seed,
+    difficulty: settings.difficulty,
+    fog: settings.fog,
+    rivalPick: settings.rival,
+  });
+}
+window.addEventListener('pagehide', keepWar);
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') keepWar();
+});
+
 function refreshSetup(regen: boolean) {
+  renderResume();
   renderDaily();
   document.querySelectorAll<HTMLElement>('#setup .seg').forEach((seg) => {
     const v = String((settings as unknown as Record<string, unknown>)[seg.dataset.key!]);
@@ -495,7 +554,7 @@ function startTutorial() {
 /** On a tall phone screen, stand the map on end so it fills the screen. */
 const fit = (m: GraphMap) => (window.innerWidth <= 640 && window.innerHeight > window.innerWidth ? standUpright(m) : m);
 
-function startGame(watch = false, tutorialMode = false, mission: Mission | null = null, dailyWar: DailySpec | null = null) {
+function startGame(watch = false, tutorialMode = false, mission: Mission | null = null, dailyWar: DailySpec | null = null, saved: SavedWar | null = null) {
   daily = dailyWar;
   if (!map) map = generateMap(settings.seed, settings.nodes);
   spectating = watch;
@@ -523,8 +582,12 @@ function startGame(watch = false, tutorialMode = false, mission: Mission | null 
   } else if (mission) {
     // A campaign mission: its own map, garrisons, rival and objective; no war clock.
     rival = mission.rival;
-    game = createMissionGame(mission, settings.commander, fit);
+    game = saved ? saved.game : createMissionGame(mission, settings.commander, fit);
     campaign = new CampaignRun(app, mission, game, (text) => toast(text, `camp:${text}`, false, true));
+    if (saved?.campaign) campaign.restore(saved.campaign);
+  } else if (saved) {
+    rival = saved.rival;
+    game = saved.game;
   } else if (daily) {
     game = createGame(fit(generateMap(daily.seed, daily.nodes)), { fog: daily.fog, commanders: [settings.commander, PERSONALITIES[rival].commander] });
   } else game = createGame(fit(map), { fog: !watch && settings.fog === 'on', commanders: [myCommander, PERSONALITIES[rival].commander] });
@@ -542,16 +605,21 @@ function startGame(watch = false, tutorialMode = false, mission: Mission | null 
   selected.clear();
   targeting = null;
   ai = createAi(1, tutorialMode ? 'easy' : mission ? mission.difficulty : daily ? daily.difficulty : settings.difficulty, daily ? daily.seed : settings.seed, true, rival);
+  if (saved) unpackAi(ai, saved.ai);
   renderer.setMap(game.map);
   reserve = { top: 62, bottom: 84 };
   routing = false;
   if (TOUCH) $('btn-route').classList.remove('on');
   onResize();
   paused = false;
+  $('btn-pause').textContent = 'Pause';
   acc = 0;
   endShownAt = -1;
   drag = null;
   seenEvents.clear();
+  // News from before a reload is old news.
+  if (saved) for (const e of game.events) seenEvents.add(eventKey(e));
+  savedAt = -99;
   bv.hide();
   $('setup').classList.add('hidden');
   $('end').classList.add('hidden');
@@ -934,6 +1002,8 @@ $('newgame').addEventListener('click', () => {
   $('setup').classList.remove('hidden');
 });
 
+const eventKey = (e: Game['events'][number]) => `${e.kind}:${e.t.toFixed(2)}:${e.text}`;
+
 function toast(text: string, key: string, good = false, taunt = false) {
   const k = `toast:${key}:${Math.floor(now / 2)}`;
   if (seenEvents.has(k)) return;
@@ -1016,7 +1086,7 @@ function updateHud(g: Game) {
     .join('');
   // Toasts for new events.
   for (const e of g.events) {
-    const key = `${e.kind}:${e.t.toFixed(2)}:${e.text}`;
+    const key = eventKey(e);
     if (seenEvents.has(key)) continue;
     seenEvents.add(key);
     // The rival speaks to you directly.
@@ -1076,6 +1146,9 @@ function onResize() {
 }
 window.addEventListener('resize', onResize);
 
+/** When the war was last written to this browser. */
+let savedAt = -99;
+
 let last = performance.now();
 function frame(t: number) {
   const dt = Math.min(0.1, (t - last) / 1000);
@@ -1125,8 +1198,15 @@ function tick(dt: number) {
   tutorial?.update(game, { bvOpen: bv.open, bvBattleId: bv.battleId });
   campaign?.update(game, bv.open);
   reserveSpace();
+  if (game.winner === null && now - savedAt > 3) {
+    savedAt = now;
+    keepWar();
+  }
   if (game.winner !== null) {
-    if (endShownAt < 0) endShownAt = now;
+    if (endShownAt < 0) {
+      endShownAt = now;
+      if (!spectating && !tutorial) clearWar();
+    }
     if (now - endShownAt > 1.5 && $('end').classList.contains('hidden')) showEnd();
   }
 }

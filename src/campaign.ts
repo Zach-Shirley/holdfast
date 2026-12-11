@@ -419,6 +419,19 @@ export class CampaignRun {
     }
   }
 
+  /** Everything needed to pick this mission up again after a reload. */
+  snapshot() {
+    return { stats: this.stats, fired: [...this.fired], owned: [...this.owned], enemyStart: [...this.enemyStart], seenEnded: [...this.seenEnded] };
+  }
+
+  restore(s: ReturnType<CampaignRun['snapshot']>) {
+    this.stats = s.stats;
+    this.fired = new Set(s.fired);
+    this.owned = new Set(s.owned);
+    this.enemyStart = new Set(s.enemyStart);
+    this.seenEnded = new Set(s.seenEnded);
+  }
+
   /** The enemy is held back while the mission says so. */
   passive(g: Game): boolean {
     // Every mission gives you a few seconds to read the map before the enemy moves.
