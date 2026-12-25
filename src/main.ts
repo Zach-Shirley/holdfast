@@ -494,8 +494,37 @@ function keepWar() {
 }
 window.addEventListener('pagehide', keepWar);
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'hidden') keepWar();
+  if (document.visibilityState === 'hidden') {
+    keepWar();
+    holdWar();
+  }
 });
+// Clicking into another window pauses a running war; it stays paused until you press Resume.
+window.addEventListener('blur', holdWar);
+/** Set when the window loses focus: the click that brings you back must not reach the map or a battle. */
+let refocusing = false;
+window.addEventListener('focus', () => setTimeout(() => (refocusing = false), 400));
+window.addEventListener(
+  'pointerdown',
+  (e) => {
+    if (!refocusing) return;
+    refocusing = false;
+    const t = e.target as HTMLElement;
+    if (t instanceof HTMLCanvasElement) {
+      e.stopPropagation();
+      e.preventDefault();
+    }
+  },
+  { capture: true },
+);
+
+/** Pause the war in progress (never un-pauses, so a blur and a hidden tab together are harmless). */
+function holdWar() {
+  // Only a war you are playing: not the lobby, the end screen or Watch mode.
+  if (!game || game.winner !== null || spectating) return;
+  refocusing = true;
+  if (!paused) togglePause();
+}
 
 function refreshSetup(regen: boolean) {
   renderResume();

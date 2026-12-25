@@ -1776,3 +1776,30 @@ body:has(.bv:not(.hidden) .bv-lesson:not(.hidden)) .coach {
   order: -2;
   margin: 0 0 18px;
 }
+/* The ways to start a game stay on screen: a bar fixed to the bottom of the setup panel (wider screens; phones show them at the top). */
+@media (min-width: 641px) {
+  .panel.setup > .actions {
+    position: sticky;
+    bottom: -16px; /* flush with the screen edge: the overlay has 16px padding */
+    z-index: 2;
+    margin: 20px -30px -28px;
+    padding: 12px 30px 14px;
+    flex-wrap: wrap;
+    background: var(--panel-solid);
+    border-top: 1px solid var(--line);
+    border-radius: 0 0 20px 20px;
+    box-shadow: 0 -12px 24px rgba(0, 0, 0, 0.45);
+  }
+  /* What came after the buttons now sits above them. */
+  .panel.setup > .daily-row,
+  .panel.setup > .watch-row {
+    order: 0;
+  }
+  .panel.setup {
+    display: flex;
+    flex-direction: column;
+  }
+  .panel.setup > .actions {
+    order: 1;
+  }
+}
