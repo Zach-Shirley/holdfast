@@ -212,6 +212,8 @@ export interface BattleViewHooks {
   onLeave: () => void;
   onSwitch: (battleId: number) => void;
   onPracticeExit?: () => void;
+  /** The war is paused: quick-time events must not take input. */
+  isPaused: () => boolean;
 }
 
 /**
@@ -265,6 +267,8 @@ export class BattleView {
   private shake = 0;
   private endShownAt: number | null = null;
   private mouse = { x: 0, y: 0, down: false };
+  /** The pointer that started the current press; other fingers cannot end it. */
+  private holdId = -1;
   private canvas: HTMLCanvasElement;
   private ctx: CanvasRenderingContext2D;
   private dpr = 1;
@@ -363,22 +367,27 @@ export class BattleView {
     });
     // Real mouse input is ignored while the demo's ghost cursor is playing.
     this.canvas.addEventListener('pointerdown', (e) => {
-      if (e.button !== 0 || this.demo || !e.isPrimary) return;
+      if (e.button !== 0 || this.demo || !e.isPrimary || this.hooks.isPaused()) return;
       const arrow = this.arrows.find((a) => Math.hypot(a.x - e.offsetX, a.y - e.offsetY) < 44);
       if (arrow && !this.practice) return this.hooks.onSwitch(arrow.id);
       this.mouse = { x: e.offsetX, y: e.offsetY, down: true };
+      this.holdId = e.pointerId;
       this.press();
     });
     this.canvas.addEventListener('pointermove', (e) => {
-      if (this.demo || !e.isPrimary) return;
+      if (this.demo || !e.isPrimary || this.hooks.isPaused()) return;
       this.mouse.x = e.offsetX;
       this.mouse.y = e.offsetY;
       this.drag();
     });
-    window.addEventListener('pointerup', () => {
-      if (!this.mouse.down || this.demo) return;
+    window.addEventListener('pointerup', (e) => {
+      if (!this.mouse.down || this.demo || e.pointerId !== this.holdId) return;
+      if (this.hooks.isPaused()) return this.dropHold();
       this.mouse.down = false;
       this.release();
+    });
+    window.addEventListener('pointercancel', (e) => {
+      if (this.mouse.down && !this.demo && e.pointerId === this.holdId) this.dropHold();
     });
   }
 
@@ -426,6 +435,7 @@ export class BattleView {
     this.practice = null;
     this.gauntlet = null;
     this.demo = false;
+    this.mouse.down = false;
     this.qte = null;
     this.root.classList.remove('practicing');
     this.root.classList.add('hidden');
@@ -819,6 +829,18 @@ export class BattleView {
     const off = Math.hypot(x - (q.ax + dx * t), y - (q.ay + dy * t));
     if (off > SLASH_TOLERANCE) this.resolve(false, x, y, 'Strayed off the line: follow the dashes');
     else if (Math.hypot(x - q.bx, y - q.by) <= SLASH_GRAB) this.resolve(true, q.bx, q.by);
+  }
+
+  /** End a hold without scoring it (let go while paused, or the browser took the touch away). */
+  private dropHold() {
+    this.mouse.down = false;
+    const q = this.qte;
+    if (q?.kind === 'slash') q.grabbed = false;
+    if (q?.kind === 'shield' && q.pressAt !== null) {
+      // Give back the time spent holding, or the event could time out at once.
+      q.t = q.pressAt;
+      q.pressAt = null;
+    }
   }
 
   private release() {

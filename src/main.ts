@@ -252,6 +252,8 @@ let game: Game | null = null;
 let ai: AiState | null = null;
 let map: GraphMap | null = null;
 let paused = false;
+/** Opening Help or Settings is what paused the war, so closing it resumes. */
+let panelPaused = false;
 let acc = 0;
 let now = 0;
 let endShownAt = -1;
@@ -277,6 +279,7 @@ const bv = new BattleView($('bv'), {
   onArrows: (id, caught) => (game ? applyArrows(game, id, 0, caught) : ''),
   duelReaction: () => (ai ? duelReaction(ai) : 0.5),
   onPracticeExit: () => $("setup").classList.remove("hidden"),
+  isPaused: () => !!game && paused,
 });
 
 // ---------- Settings and sound ----------
@@ -305,9 +308,9 @@ $<HTMLInputElement>('vol').addEventListener('input', (e) => setPref('volume', Nu
 $<HTMLInputElement>('mute').addEventListener('change', (e) => setPref('muted', (e.target as HTMLInputElement).checked));
 document.querySelectorAll<HTMLElement>('#qspeed button').forEach((b) => b.addEventListener('click', () => setPref('qteSpeed', Number(b.dataset.v))));
 document.querySelectorAll<HTMLElement>('#palette button').forEach((b) => b.addEventListener('click', () => setPref('palette', b.dataset.v as 'classic' | 'contrast')));
-$('settings-close').addEventListener('click', () => $('settings').classList.add('hidden'));
+$('settings-close').addEventListener('click', () => closePanel('settings'));
 $('setup-settings').addEventListener('click', () => $('settings').classList.remove('hidden'));
-$('btn-settings').addEventListener('click', () => $('settings').classList.remove('hidden'));
+$('btn-settings').addEventListener('click', () => openPanel('settings'));
 $('btn-mute').addEventListener('click', () => setPref('muted', !prefs.muted));
 // Browsers only start audio after a user gesture.
 window.addEventListener('pointerdown', () => initAudio(), { capture: true });
@@ -641,6 +644,7 @@ function startGame(watch = false, tutorialMode = false, mission: Mission | null 
   if (TOUCH) $('btn-route').classList.remove('on');
   onResize();
   paused = false;
+  panelPaused = false;
   $('btn-pause').textContent = 'Pause';
   acc = 0;
   endShownAt = -1;
@@ -967,6 +971,8 @@ $('battle-list').addEventListener('click', (e) => {
 
 window.addEventListener('keydown', (e) => {
   if (!game || !$('setup').classList.contains('hidden')) return;
+  // With Help or Settings open, Esc and P close it rather than resuming the war behind it.
+  if (['Escape', 'p', 'P'].includes(e.key) && (panelOpen('help') || panelOpen('settings'))) return closePanel(panelOpen('settings') ? 'settings' : 'help');
   if (e.key === 'Escape' && bv.open) return leaveBattle();
   if (e.key === 'Escape' && (targeting || selected.size)) {
     targeting = null;
@@ -981,8 +987,25 @@ window.addEventListener('keydown', (e) => {
 function togglePause() {
   if (!game || game.winner !== null) return;
   paused = !paused;
+  panelPaused = false;
   $('btn-pause').textContent = paused ? 'Resume' : 'Pause';
   $('paused').classList.toggle('hidden', !paused);
+}
+
+type Panel = 'help' | 'settings';
+const panelOpen = (id: Panel) => !$(id).classList.contains('hidden');
+
+/** Open Help or Settings, pausing a war you are playing. */
+function openPanel(id: Panel) {
+  $(id).classList.remove('hidden');
+  if (!game || game.winner !== null || spectating || paused) return;
+  togglePause();
+  panelPaused = true;
+}
+
+function closePanel(id: Panel) {
+  $(id).classList.add('hidden');
+  if (panelPaused && !panelOpen('help') && !panelOpen('settings')) togglePause();
 }
 
 $('btn-pause').addEventListener('click', togglePause);
@@ -997,8 +1020,8 @@ $('btn-resign').addEventListener('click', () => {
   }
   resign(game, 0);
 });
-$('btn-help').addEventListener('click', () => $('help').classList.toggle('hidden'));
-$('help-close').addEventListener('click', () => $('help').classList.add('hidden'));
+$('btn-help').addEventListener('click', () => (panelOpen('help') ? closePanel('help') : openPanel('help')));
+$('help-close').addEventListener('click', () => closePanel('help'));
 $('rematch').addEventListener('click', () => (campaign ? startGame(false, false, campaign.mission) : daily ? startGame(false, false, null, todaysWar()) : tutorial ? startTutorial() : startGame(spectating)));
 $('next-mission').addEventListener('click', () => {
   if (!campaign) return;

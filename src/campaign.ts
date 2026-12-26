@@ -56,7 +56,7 @@ interface Scripted {
   text?: string;
   /** An enemy column: troops appear at `from` (if the enemy still holds it) and march on `to`. */
   wave?: { from: number; to: number; troops: number; stance?: Stance };
-  /** Extra troops for whoever holds a node. */
+  /** Extra enemy troops at a node (if the enemy still holds it). */
   reinforce?: { node: number; troops: number };
 }
 
@@ -482,13 +482,18 @@ export class CampaignRun {
   private runScript(g: Game) {
     (this.mission.script ?? []).forEach((s, i) => {
       if (this.fired.has(i) || g.time < s.at) return;
+      const at = s.wave?.from ?? s.reinforce?.node;
+      // Troops added to a node under attack would be lost, so wait for that battle to end.
+      if (at !== undefined && g.nodes[at].battleId !== null) return;
       this.fired.add(i);
+      // The enemy lost the node: its troops never come.
+      if (at !== undefined && g.nodes[at].owner !== 1) return;
       if (s.text) this.toast(s.text);
-      if (s.wave && g.nodes[s.wave.from].owner === 1) {
+      if (s.wave) {
         g.nodes[s.wave.from].troops += s.wave.troops;
         sendTroops(g, 1, s.wave.from, s.wave.to, s.wave.troops, s.wave.stance ?? 'assault');
       }
-      if (s.reinforce && g.nodes[s.reinforce.node].owner !== 2) g.nodes[s.reinforce.node].troops += s.reinforce.troops;
+      if (s.reinforce) g.nodes[s.reinforce.node].troops += s.reinforce.troops;
     });
   }
 

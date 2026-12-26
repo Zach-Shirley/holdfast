@@ -324,9 +324,9 @@ function think(g: Game, ai: AiState) {
   if (ai.passive) return;
 
   // 2. Offence: hit the weakest valuable node next to our territory, preferring places the
-  // enemy commander is not watching.
+  // enemy commander is not watching (under fog, only if that battle is in sight).
   const enemyFocus = getBattle(g, g.presence[1 - me]);
-  const focusNode = enemyFocus?.nodeId ?? null;
+  const focusNode = enemyFocus && canSee(g, me, enemyFocus.x, enemyFocus.y) ? enemyFocus.nodeId : null;
   const targets: { t: number; score: number; needed: number; sources: number[] }[] = [];
   const frontier = new Set<number>();
   for (const n of mine) for (const k of m.adj[n.id]) if (g.nodes[k].owner !== me) frontier.add(k);
