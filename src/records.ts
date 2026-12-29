@@ -99,3 +99,11 @@ export function dailyStreak(today: Date): number {
   }
   return n;
 }
+
+/** Whether this player has fought (or skipped) their first war, and which tips they have had. */
+const TIPS_KEY = 'holdfast.tips.v1';
+export const tipsSeen: Record<string, boolean> = load(TIPS_KEY, {});
+export const rememberTips = () => save(TIPS_KEY, tipsSeen);
+
+/** Someone with nothing saved from any mode is new here. */
+export const isNewcomer = () => !tipsSeen.firstWar && !Object.keys(mastery).length && !Object.keys(campaignStars).length && !Object.keys(dailyResults).length;

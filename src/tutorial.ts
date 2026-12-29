@@ -64,149 +64,106 @@ interface Step {
   done?: (g: Game, v: TutorialView, t: Tutorial) => boolean;
   /** Strongholds to highlight on the map. */
   highlight?: (g: Game, t: Tutorial) => number[];
+  /** A drag to show on the map: from one stronghold to another. */
+  drag?: (g: Game, t: Tutorial) => [number, number] | null;
+  /** Ask for a bigger send (the 75% button glows). */
+  more?: boolean;
   /** Runs once when the step starts. */
   enter?: (g: Game, t: Tutorial) => void;
 }
 
 const playerColumnTo = (g: Game, node: number) => g.columns.some((c) => c.owner === 0 && c.path[c.path.length - 1] === node);
 const battleAt = (g: Game, node: number) => activeBattles(g).find((b) => b.nodeId === node);
-const marching = (g: Game) => g.columns.some((c) => c.owner === 0);
 
-const STEPS: Step[] = [
+const TAP = () => (matchMedia('(pointer: coarse)').matches ? 'Tap' : 'Click');
+
+/** A short first war: every step is something to do, and the war only stops for the Charge. Smaller ideas come later, as tips (tips.ts). */
+export const STEPS: Step[] = [
   {
-    title: 'Welcome to Holdfast',
-    text: () => 'This is <b>Westhold</b>, your capital. The number is its garrison, and it grows over time.<br><br>You win by taking <b>Ironmere</b>, the enemy capital at the far end.',
-    next: 'Next',
-    pause: true,
-    highlight: () => [0, 5],
-  },
-  {
-    title: 'Send troops',
-    text: () => 'Drag from <b>Westhold</b> to <b>Eastbrook</b>. Half your troops march out (the <b>Send</b> setting in the bottom bar).',
+    title: 'Send your troops',
+    text: () => 'Drag from <b>Westhold</b> to <b>Eastbrook</b>.',
     done: (g) => playerColumnTo(g, 1) || !!battleAt(g, 1) || g.nodes[1].owner === 0,
-    highlight: () => [0, 1],
+    highlight: () => [1],
+    drag: () => [0, 1],
   },
   {
-    title: 'Enter the battle',
-    text: (g) =>
-      battleAt(g, 1)
-        ? 'Battle! <b>Click the crossed swords</b> over Eastbrook to fight in it yourself.'
-        : 'When your column reaches Eastbrook, a battle starts. Click its <b>crossed swords</b> to step in.',
+    title: 'Join the battle',
+    text: (g) => (battleAt(g, 1) ? `${TAP()} the <b>crossed swords</b> to fight in it yourself.` : 'Half your troops are on the road. The fight starts when they arrive.'),
     done: (g, v) => v.bvOpen || g.nodes[1].owner === 0,
     highlight: () => [1],
   },
   {
-    title: 'Quick-time events',
-    text: () =>
-      'Events pop up during the battle. Hits kill enemies or raise your <b>momentum</b> (the bar under your number).<br><br>Each new event is demonstrated first.',
-    next: 'Fight!',
-    pause: true,
-  },
-  {
-    title: 'Fill the rally meter',
+    title: 'Fight!',
     // A head start, so the first battle reliably lasts long enough to fill it.
     enter: (g) => {
       g.meter[0] = Math.max(g.meter[0], 0.5);
     },
-    text: () => 'Every hit fills the <b>Rally</b> meter at the bottom (yours starts half full). Misses drain it.',
-    done: (g) => {
-      // Only a finished Eastbrook battle ends this step: stepping out of the battle view does not.
-      return !battleAt(g, 1) || g.meter[0] >= 1 || g.stats[0].qteHit >= 6;
-    },
+    text: () => 'Do each move as it appears. Hits fill your <b>Rally</b> bar.',
+    // Only a finished Eastbrook battle ends this step: stepping out of the battle view does not.
+    done: (g) => !battleAt(g, 1) || g.meter[0] >= 1 || g.stats[0].qteHit >= 6,
   },
   {
     title: 'Charge!',
-    text: () =>
-      'Meter full! Click <b>CHARGE!</b> to cut down a quarter of the enemy.<br><br>The meter stays with your commander between battles, so you can also save it for later.',
+    text: () => `Your Rally bar is full. ${TAP()} <b>CHARGE!</b> to cut down a quarter of the enemy.`,
     pause: true,
     done: (g) => g.stats[0].finishers > 0 || !battleAt(g, 1) || g.meter[0] < 1,
   },
   {
-    title: 'Strongholds',
+    title: 'Take the fort',
     text: (g) =>
       g.nodes[1].owner === 0
-        ? 'You took <b>Eastbrook</b>! Strongholds grow troops for you: <b>capitals</b> fast, <b>villages</b> steadily, <b>forts</b> slowly but behind walls (defenders ×1.4).<br><br>Hover any stronghold for details.'
+        ? battleAt(g, 3)
+          ? `${TAP()} the <b>crossed swords</b> at Stonegate and win it.`
+          : 'Eastbrook is yours and grows troops for you. <b>Stonegate</b> has strong walls, so set <b>Send</b> to 75% before you attack it.'
         : battleAt(g, 1)
           ? 'Win the battle for <b>Eastbrook</b>.'
-          : 'Eastbrook is holding out. Send more troops from Westhold.',
-    next: 'Next',
-    pause: true,
-    done: (g) => g.nodes[1].owner === 0,
-    highlight: (g) => (g.nodes[1].owner === 0 ? [1] : [0, 1]),
+          : 'Eastbrook held out. Send more troops from Westhold.',
+    more: true,
+    done: (g) => g.nodes[3].owner === 0,
+    highlight: (g) => (g.nodes[1].owner === 0 ? [3] : [1]),
+    drag: (g) => {
+      if (g.nodes[1].owner !== 0) return battleAt(g, 1) || playerColumnTo(g, 1) ? null : [0, 1];
+      if (battleAt(g, 3) || playerColumnTo(g, 3)) return null;
+      // From whichever stronghold has the most to send.
+      const best = g.nodes.filter((n) => n.owner === 0 && n.battleId === null).sort((a, b) => b.troops - a.troops)[0];
+      return best ? [best.id, 3] : null;
+    },
   },
   {
-    title: 'Attacking walls',
-    text: () =>
-      '<b>Stonegate</b> is a fort, so bring more. Set <b>Send</b> to 75% and <b>Stance</b> to <b>Assault</b> (+20% damage), then attack it.<br><br>Tip: box-drag over several strongholds to send from all of them.',
-    done: (g) => playerColumnTo(g, 3) || !!battleAt(g, 3) || g.nodes[3].owner === 0,
-    highlight: () => [3],
-  },
-  {
-    title: 'Rally routes',
-    text: () => (matchMedia('(pointer: coarse)').matches
-        ? 'Tap <b>Route</b> in the bottom bar, then drag from Westhold to Eastbrook.'
-        : '<b>Right-drag</b> from Westhold to Eastbrook.') + ' New troops will flow there by themselves (green arrow).',
-    done: (g) => g.nodes.some((n) => n.owner === 0 && n.rallyTo !== null),
-    highlight: () => [0, 1],
-  },
-  {
-    title: 'Orders',
-    text: (g) =>
-      (marching(g) ? '' : 'Send a column somewhere first. ') +
-      'Click <b>March</b> in the bottom bar, then one of your marching columns: double speed for 15 s.<br><br><b>Inspire</b> boosts a battle; <b>Spy</b> reveals the map.',
-    done: (g) => g.abilityReady[0].march > g.time,
-  },
-  {
-    title: 'Turning back',
-    text: (g) => (marching(g) ? '' : 'Send a column somewhere first. ') + '<b>Click one of your marching columns</b> to turn it back.',
-    done: (_g, _v, t) => t.flags.has('reverse'),
-  },
-  {
-    title: 'The enemy strikes',
+    title: 'They hit back',
     enter: (g, t) => {
-      // A scripted enemy attack on whichever of your strongholds is nearest to them.
+      // A scripted enemy attack on whichever of your strongholds is nearest to them, sized so it can be held.
       const gap = (id: number) => Math.hypot(g.map.nodes[id].x - g.map.nodes[5].x, g.map.nodes[id].y - g.map.nodes[5].y);
       const mine = g.nodes.filter((n) => n.owner === 0).sort((a, b) => gap(a.id) - gap(b.id));
       const target = mine[0]?.id ?? 0;
       t.attackTarget = target;
       g.nodes[5].troops = Math.max(g.nodes[5].troops, 40);
-      sendTroops(g, 1, 5, target, 30, 'assault');
+      sendTroops(g, 1, 5, target, attackSize(g.nodes[target].troops), 'assault');
       t.aiActive = true;
       t.attackAt = g.time;
     },
     text: (g, t) =>
-      `30 enemy troops are coming for <b>${g.map.nodes[t.attackTarget].name}</b>! Its <b>flag</b> marks the battle the enemy commander is in.<br><br>Defend: send reinforcements, step into the battle, or press <b>Retreat</b> inside it to save 85% of your troops.`,
-    next: 'Defend!',
-    pause: true,
-    highlight: (_g, t) => [t.attackTarget],
-  },
-  {
-    title: 'Hold the line',
-    text: (g, t) => `Defend <b>${g.map.nodes[t.attackTarget].name}</b>. Inside a battle, red arrows point to your other battles that are going badly.`,
+      battleAt(g, t.attackTarget)
+        ? `<b>${g.map.nodes[t.attackTarget].name}</b> is under attack. Join the battle!`
+        : `Enemy troops are marching on <b>${g.map.nodes[t.attackTarget].name}</b>. Send help before they arrive.`,
     // Done once the attack is over, however it ended (even if the columns met on a road).
     done: (g, _v, t) => g.time - t.attackAt > 4 && !battleAt(g, t.attackTarget) && !g.columns.some((c) => c.owner === 1 && c.path[c.path.length - 1] === t.attackTarget),
     highlight: (_g, t) => [t.attackTarget],
   },
   {
-    title: 'Final assault',
-    text: () =>
-      'Take <b>Ironmere</b> to win. The enemy commander will defend it in person, so expect a <b>duel</b> when you join that battle.<br><br>From now on the enemy fights back.',
-    next: 'Attack!',
-    pause: true,
-    highlight: () => [5],
-  },
-  {
-    title: 'Finish it',
+    title: 'Win the war',
     enter: (_g, t) => {
       // From here on the enemy plays properly (an easy, cautious opponent).
       t.enemyFree = true;
     },
-    text: () =>
-      'Capture <b>Ironmere</b>. Join the battle there to face its commander.<br><br>Afterwards: pick a commander and rival in a real war, try bigger maps or fog, or practise in <b>Training</b>.',
-    next: 'Hide',
+    text: () => 'Take <b>Ironmere</b>, the enemy capital. Gather plenty of troops first: their commander will meet you there for a <b>duel</b>.',
+    next: 'Got it',
     highlight: () => [5],
   },
 ];
+
+/** How many troops the scripted attack brings: a real threat, never a hopeless one. */
+export const attackSize = (garrison: number) => Math.round(Math.min(30, Math.max(12, garrison * 0.9)));
 
 /** Drives the tutorial level: shows the coach panel and advances when each step is done. */
 export class Tutorial {
@@ -217,8 +174,6 @@ export class Tutorial {
   attackAt = 0;
   /** The enemy only defends until the last step. */
   enemyFree = false;
-  /** One-off things the game reports (e.g. "reverse"). */
-  flags = new Set<string>();
   /** The battle the enemy commander must stay in (the final assault on Ironmere), for a duel. */
   duelBattle: number | null = null;
   private dismissed = false;
@@ -244,10 +199,6 @@ export class Tutorial {
     return STEPS[this.index];
   }
 
-  notify(flag: string) {
-    this.flags.add(flag);
-  }
-
   /** The war is frozen while a reading step is up. */
   get frozen(): boolean {
     // A Next step pauses once its condition is met; an action step (Charge!) pauses until it is done.
@@ -258,6 +209,17 @@ export class Tutorial {
   highlight(g: Game): number[] {
     if (this.dismissed) return [];
     return this.step?.highlight?.(g, this) ?? [];
+  }
+
+  /** The drag to act out on the map, if this step wants one. */
+  dragHint(g: Game): [number, number] | null {
+    if (this.dismissed) return null;
+    return this.step?.drag?.(g, this) ?? null;
+  }
+
+  /** This step asks for more than half the troops. */
+  get wantsMore(): boolean {
+    return !this.dismissed && !!this.step?.more;
   }
 
   private advance() {
@@ -300,10 +262,10 @@ export class Tutorial {
     this.ok = ok;
     if (!step.next && ok) return this.advance();
     const html = `
-      <div class="coach-head"><span>Tutorial · ${this.index + 1}/${STEPS.length}</span><button data-act="skip">Skip tutorial</button></div>
+      <div class="coach-head"><span>First war · ${this.index + 1} of ${STEPS.length}</span><button data-act="skip">Skip tutorial</button></div>
       <h3>${step.title}</h3>
       <p>${step.text(g, this)}</p>
-      ${this.frozen ? '<span class="coach-paused">Paused</span>' : ''}${step.next ? `<button class="primary" data-act="next" ${ok ? '' : 'disabled'}>${step.next}</button>` : step.pause ? '' : '<div class="coach-wait">Do it to continue…</div>'}`;
+      ${this.frozen ? '<span class="coach-paused">Paused</span>' : ''}${step.next ? `<button class="primary" data-act="next" ${ok ? '' : 'disabled'}>${step.next}</button>` : ''}`;
     if (html !== this.lastHtml) {
       this.panel.innerHTML = html;
       this.lastHtml = html;

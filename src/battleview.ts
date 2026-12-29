@@ -169,7 +169,11 @@ export const DRILLS: Record<ViewKind, { name: string; color: string; steps: stri
   },
 };
 
-/** One-line instructions, for the tutorial's lesson card. */
+const COARSE = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
+/** The same instruction in a touch player's words. */
+const say = (text: string) => (COARSE ? text.replace(/the mouse button|the mouse|the button/g, 'your finger').replace(/Click/g, 'Tap').replace(/click/g, 'tap') : text);
+
+/** One-line instructions, for the lesson card. */
 export const SHORT: Record<ViewKind, string> = {
   volley: 'Click the target the moment the shrinking white ring touches it.',
   parry: 'Click the incoming spear before it hits your shield.',
@@ -593,7 +597,7 @@ export class BattleView {
       this.lesson = kind;
       this.demo = true;
       const d = DRILLS[kind];
-      this.els.lesson.innerHTML = `<div class="bv-lesson-head">New event</div><h3 style="color:${d.color}">${d.name}</h3><p>${SHORT[kind]}</p><p class="bv-lesson-fx">${d.effect}</p><p class="bv-lesson-wait">The battle is paused. Watch the demo, then:</p><button class="primary" data-act="try">Try it</button>`;
+      this.els.lesson.innerHTML = `<div class="bv-lesson-head">New event</div><h3 style="color:${d.color}">${d.name}</h3><p>${say(SHORT[kind])}</p><p class="bv-lesson-fx">${d.effect}</p><p class="bv-lesson-wait">The battle is paused. Watch the demo, then:</p><button class="primary" data-act="try">Try it</button>`;
       this.els.lesson.classList.remove('hidden');
     }
     this.last = kind;
@@ -721,7 +725,7 @@ export class BattleView {
   private hint(text: string) {
     if (this.now - this.lastHint < 0.8) return;
     this.lastHint = this.now;
-    this.floaters.push({ text, x: this.mouse.x, y: this.mouse.y + 10, t: 0, good: true, small: true, hint: true });
+    this.floaters.push({ text: say(text), x: this.mouse.x, y: this.mouse.y + 10, t: 0, good: true, small: true, hint: true });
   }
 
   private parryPos(q: Extract<Qte, { kind: 'parry' }>) {
@@ -1338,7 +1342,7 @@ export class BattleView {
       ctx.moveTo(q.x + 12, q.y - 12);
       ctx.lineTo(q.x + 11, q.y - 2);
       ctx.stroke();
-      this.label('VOLLEY · click when the rings meet', q.x, q.y + VOLLEY_R + 34);
+      this.label(say('VOLLEY · click when the rings meet'), q.x, q.y + VOLLEY_R + 34);
     } else if (q.kind === 'parry') {
       const c = this.center();
       const p = this.parryPos(q);
@@ -1634,7 +1638,7 @@ export class BattleView {
       ctx.quadraticCurveTo(p.x + 8, p.y - 10 + wave, p.x - 10, p.y - 6);
       ctx.closePath();
       ctx.fill();
-      this.label('BANNER · hold the mouse on it', p.x, p.y + BANNER_R + 26);
+      this.label(say('BANNER · hold the mouse on it'), p.x, p.y + BANNER_R + 26);
     }
   }
 

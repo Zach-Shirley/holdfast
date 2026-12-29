@@ -84,6 +84,8 @@ export interface MapUi {
   targeting: 'march' | 'inspire' | null;
   /** Tutorial: strongholds to point at. */
   highlight?: number[];
+  /** Tutorial: act out a drag from one stronghold to another. */
+  dragHint?: [number, number] | null;
   /** Watch mode: both sides are AIs; flags use their names. */
   spectate?: boolean;
   names?: [string, string];
@@ -359,6 +361,8 @@ export class MapRenderer {
       ctx.fill();
     }
 
+    if (ui.dragHint && !ui.drag) this.drawDragHint(m.nodes[ui.dragHint[0]], m.nodes[ui.dragHint[1]], ui.now);
+
     // Battles: hidden in fog unless you can see them or are fighting in them.
     for (const b of activeBattles(g)) {
       const mine = (sideOf(b, 0)?.troops ?? 0) > 0.5;
@@ -416,6 +420,36 @@ export class MapRenderer {
   }
 
   /** Draw the selection box (screen pixels) on top of everything. */
+  /** A fingertip that presses the first stronghold, slides to the second and lets go, over and over. */
+  private drawDragHint(a: { x: number; y: number }, b: { x: number; y: number }, now: number) {
+    const { ctx } = this;
+    const t = (now % 2.2) / 2.2;
+    const k = Math.min(1, Math.max(0, (t - 0.12) / 0.6));
+    const e = k * k * (3 - 2 * k);
+    const x = a.x + (b.x - a.x) * e;
+    const y = a.y + (b.y - a.y) * e;
+    ctx.save();
+    ctx.globalAlpha = t > 0.85 ? (1 - t) / 0.15 : Math.min(1, t / 0.08);
+    ctx.strokeStyle = '#ffd166';
+    ctx.lineWidth = 9;
+    ctx.lineCap = 'round';
+    ctx.setLineDash([2, 20]);
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y);
+    ctx.lineTo(x, y);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = 'rgba(255, 209, 102, 0.35)';
+    ctx.beginPath();
+    ctx.arc(x, y, 34, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#fff6df';
+    ctx.beginPath();
+    ctx.arc(x, y, 17, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
   drawOverlay(ui: MapUi) {
     if (!ui.box) return;
     const { ctx } = this;

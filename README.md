@@ -11,7 +11,7 @@ A small real-time strategy game about **where to spend your attention**. Two rea
 
 ## How to play
 
-1. Click **Tutorial** on the start screen. It's a 15-step guided level that pauses while you read and demonstrates each quick-time event the first time it appears.
+1. Click **Play**. If you're new, it drops you straight into a short first war: seven small steps, each one something to do, with every quick-time event demonstrated the first time it appears. After that, **Play** takes you to your next campaign mission. Smaller ideas (rally routes, orders, stances, sending from several strongholds) come up later as one-line tips, once each, at the moment they help.
 2. **Drag** from one of your strongholds to another to send troops. The bottom bar sets how many (25–100%) and the stance (Assault, Hold, Skirmish).
 3. Click a battle's **crossed swords** to fight in it yourself. The quick-time events are:
    - **Volley:** click the target as the ring closes.
@@ -57,7 +57,7 @@ Ten missions against the four rivals, in four acts and a finale. Each has a hand
 ```bash
 npm install
 npm run dev     # http://127.0.0.1:5360
-npm test        # 52 tests: maps, battle maths, commanders, sieges, campaign, AI-vs-AI wars
+npm test        # 69 tests: maps, battle maths, commanders, sieges, campaign, the first war, tips, AI-vs-AI wars
 npm run build   # static site in dist/ (deployed on Vercel from `main`)
 ```
 
@@ -65,7 +65,7 @@ It's a static site built with Vite, TypeScript and Canvas 2D. It has no backend 
 
 ## Verification
 
-- **Automated (`npm test`, 52 passing):**
+- **Automated (`npm test`, 69 passing):**
   - Map generation for every size: connected, point-symmetric and deterministic.
   - Garrison growth, captures, wall bonuses, road ambushes.
   - Battle maths, stances, rout, retreat, rally meter and Charge, including the banked meter carrying between battles.
@@ -82,12 +82,12 @@ It's a static site built with Vite, TypeScript and Canvas 2D. It has no backend 
   - **Campaign difficulty:** each mission played 6 times by an AI standing in for the player at Normal quick-time accuracy (70%) and 6 times at Hard (82%). Normal stand-in wins ranged from 2/6 (The Gambler's Bridge) to 6/6 (early missions); the Hard stand-in won 5–6 of 6 everywhere. A human plays differently from this stand-in, so these numbers only show that each mission is winnable and roughly where it sits on the curve.
 - **Browser checks (scripted, in a real browser):**
   - Each quick-time event completed with real mouse input. Banner was the exception and used dispatched events, because the automation can't hold a button down.
-  - The full tutorial played step by step to "Tutorial complete", including every first-time demo and the final duel.
+  - The start screen, the first war (reworked December 29) and the tips at three screen sizes. Most of the first war's steps were reached by moving the war along from the test script, not by playing it through.
   - Campaign: mission select and briefing; Mission 1 played to "Mission complete" with stars saved and Mission 2 unlocked; Mission 2's Battering Ram lesson and a real breach; Mission 3's waves and countdown.
   - Gauntlet: a full run through every event to a saved best score; Battering Ram, Shield Wall and Arrow Storm drawn and completed (every time) in Training demos.
   - Daily War: today's conditions on the start screen, a game on today's map, and the result and streak on the end screen.
   - Watch mode, settings, fog and the end screen.
-  - Phone (emulated touch, 375 x 812): the whole tutorial, Mission 1 and a skirmish played in real time by a scripted player using real touch events.
+  - Phone (emulated touch, 375 x 812): the earlier, longer tutorial, Mission 1 and a skirmish played in real time by a scripted player using real touch events.
   - No console errors.
 - **Human testing:** Zach played several wars (for example 8 strongholds against the Turtle rival) and his feedback drove the tuning: 2.5× quick-time power, 20% longer fights, more Pursuits, the eased Archer ring and the banked Charge.
 - **Never tested:**
@@ -193,7 +193,8 @@ There are no third-party assets. Fonts load from Google Fonts (Bebas Neue and Ch
 | `src/ai.ts` | AI strategy and commander, rival personalities |
 | `src/battleview.ts` | Full-screen battle scene, the six quick-time events, Training demos |
 | `src/render.ts` | Map renderer |
-| `src/tutorial.ts` | The tutorial level and its coach |
+| `src/tutorial.ts` | The first war and its coach |
+| `src/tips.ts` | One-time tips for later wars |
 | `src/campaign.ts` | Campaign missions, objectives, scripted moments and stars |
 | `src/records.ts` | Saved records: event mastery, Gauntlet best, campaign stars, Daily War results |
 | `src/daily.ts` | Today's Daily War, derived from the date |
