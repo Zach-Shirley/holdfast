@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { STEPS, Tutorial, attackSize, setupTutorialGame, tutorialMap } from '../src/tutorial';
+import { STEPS, Tutorial, WAITING, attackSize, setupTutorialGame, tutorialMap } from '../src/tutorial';
 import { TIPS, TIP_GAP, TIP_STAY, TipPicker, idleBase, type TipView } from '../src/tips';
 import { aiStep, createAi } from '../src/ai';
 import { activeBattles, applyQte, createGame, sendTroops, setRally, step, useFinisher, type Game } from '../src/sim';
@@ -22,6 +22,17 @@ describe('the first war', () => {
     expect(STEPS[0].drag?.(war(), null as never)).toEqual([0, 1]);
     // Only the Charge freezes the war, and only until it is used.
     expect(STEPS.filter((s) => s.pause).map((s) => s.title)).toEqual(['Charge!']);
+  });
+
+  it('does not let the enemy pile up troops while a new player reads', () => {
+    const g = war();
+    const coach = new Tutorial(el() as unknown as HTMLElement, () => {});
+    for (let t = 0; t < 120; t += 0.05) {
+      coach.update(g, { bvOpen: false, bvBattleId: null });
+      step(g, 0.05);
+    }
+    expect(g.nodes[5].troops).toBeLessThan(WAITING[5] + 1);
+    expect(g.nodes[4].troops).toBeLessThan(WAITING[4] + 1);
   });
 
   it('reaches the first battle within ten seconds of the first drag', () => {

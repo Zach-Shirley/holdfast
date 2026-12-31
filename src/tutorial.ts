@@ -162,6 +162,9 @@ export const STEPS: Step[] = [
   },
 ];
 
+/** The most troops each enemy stronghold gathers before it first attacks, so reading slowly costs nothing. */
+export const WAITING: Record<number, number> = { 4: 20, 5: 50 };
+
 /** How many troops the scripted attack brings: a real threat, never a hopeless one. */
 export const attackSize = (garrison: number) => Math.round(Math.min(30, Math.max(12, garrison * 0.9)));
 
@@ -269,6 +272,7 @@ export class Tutorial {
       this.entered = true;
       step.enter?.(g, this);
     }
+    if (!this.aiActive) for (const [id, most] of Object.entries(WAITING)) if (g.nodes[Number(id)].owner === 1) g.nodes[Number(id)].troops = Math.min(g.nodes[Number(id)].troops, most);
     // Final assault: the enemy commander holds Ironmere in person once you join that battle.
     const last = battleAt(g, 5);
     this.duelBattle = this.enemyFree && last && g.presence[0] === last.id ? last.id : null;
