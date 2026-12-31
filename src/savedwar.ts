@@ -2,6 +2,7 @@ import type { AiState, Difficulty, Personality } from './ai';
 import type { CampaignRun } from './campaign';
 import type { DailySpec } from './daily';
 import type { CommanderId, Game } from './sim';
+import type { Tutorial } from './tutorial';
 
 /**
  * The war in progress, kept in the browser so closing or reloading the page doesn't lose it.
@@ -22,6 +23,8 @@ export interface SavedWar {
   fog: 'off' | 'on';
   /** The Rival setting (it may be Random); `rival` is the one actually being fought. */
   rivalPick: Personality | 'random';
+  /** The first war's lessons, if this is the first war. */
+  lesson?: ReturnType<Tutorial['snapshot']> | null;
 }
 
 const KEY = 'holdfast.war.v1';

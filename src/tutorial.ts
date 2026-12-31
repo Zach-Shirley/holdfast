@@ -182,17 +182,33 @@ export class Tutorial {
   private ok = false;
 
   constructor(
-    root: HTMLElement,
+    root: HTMLElement | null,
     private onSkip: () => void,
   ) {
     this.panel = document.createElement('div');
     this.panel.className = 'coach';
-    root.appendChild(this.panel);
+    root?.appendChild(this.panel);
     this.panel.addEventListener('click', (e) => {
       const act = (e.target as HTMLElement).closest<HTMLElement>('[data-act]')?.dataset.act;
       if (act === 'next' && this.ok) this.advance();
       else if (act === 'skip') this.skip();
     });
+  }
+
+  /** Everything needed to carry on with the lessons after a reload. */
+  snapshot() {
+    return { index: this.index, aiActive: this.aiActive, attackTarget: this.attackTarget, attackAt: this.attackAt, enemyFree: this.enemyFree, dismissed: this.dismissed, entered: this.entered };
+  }
+
+  restore(s: ReturnType<Tutorial['snapshot']>) {
+    this.index = Math.min(s.index, STEPS.length - 1);
+    this.aiActive = s.aiActive;
+    this.attackTarget = s.attackTarget;
+    this.attackAt = s.attackAt;
+    this.enemyFree = s.enemyFree;
+    this.dismissed = s.dismissed;
+    this.entered = s.entered;
+    this.panel.classList.toggle('hidden', s.dismissed);
   }
 
   get step(): Step | undefined {

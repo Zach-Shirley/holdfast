@@ -57,7 +57,7 @@ Ten missions against the four rivals, in four acts and a finale. Each has a hand
 ```bash
 npm install
 npm run dev     # http://127.0.0.1:5360
-npm test        # 69 tests: maps, battle maths, commanders, sieges, campaign, the first war, tips, AI-vs-AI wars
+npm test        # 73 tests: maps, battle maths, commanders, sieges, campaign, the first war, tips, AI-vs-AI wars
 npm run build   # static site in dist/ (deployed on Vercel from `main`)
 ```
 
@@ -177,7 +177,7 @@ There are no third-party assets. Fonts load from Google Fonts (Bebas Neue and Ch
   - Iron Wall: missed Parries cost nothing, and walls get +0.2.
   - Raider: columns +25% speed, and road ambushes start with extra momentum.
   - Herald: the rally meter fills 40% faster.
-- **Rivals:** Varric (Aggressor), Morwen (Turtle), Silas (Opportunist) and Rook (Gambler). Each has its own commander, tendencies and taunts. Difficulty sets their quick-time success rate (55/70/82%) and reaction speed.
+- **Rivals:** Varric (Aggressor), Morwen (Turtle), Silas (Opportunist) and Rook (Gambler). Each has its own commander, tendencies, taunts and a drawn face (`src/faces.ts`) that is calm, pleased or cross. War news and their remarks take turns on one line (`src/news.ts`), so messages never cover the map or each other. Difficulty sets their quick-time success rate (55/70/82%) and reaction speed.
 - **Fog of war** (optional):
   - You see around your own strongholds, columns and battles.
   - Distant enemy counts are rounded to the nearest 5.
@@ -194,6 +194,8 @@ There are no third-party assets. Fonts load from Google Fonts (Bebas Neue and Ch
 | `src/battleview.ts` | Full-screen battle scene, the six quick-time events, Training demos |
 | `src/render.ts` | Map renderer |
 | `src/tutorial.ts` | The first war and its coach |
+| `src/faces.ts` | The rivals' portraits, drawn in code |
+| `src/news.ts` | War news, one line at a time |
 | `src/tips.ts` | One-time tips for later wars |
 | `src/campaign.ts` | Campaign missions, objectives, scripted moments and stars |
 | `src/records.ts` | Saved records: event mastery, Gauntlet best, campaign stars, Daily War results |

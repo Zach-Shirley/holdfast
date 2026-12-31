@@ -66,6 +66,8 @@ export const PERSONALITIES: Record<
     focusMul: number;
     musterEvery: number;
     taunts: { start: string[]; capture: string[]; lost: string[] };
+    /** What they say on the end screen: when they beat you, and when you beat them. */
+    last: { won: string; beaten: string };
   }
 > = {
   balanced: {
@@ -81,6 +83,7 @@ export const PERSONALITIES: Record<
     focusMul: 1,
     musterEvery: 6,
     taunts: { start: ['Let us see what you are made of.'], capture: ['That one is mine now.'], lost: ['A fair blow.'] },
+    last: { won: 'Well fought. Come again.', beaten: 'The better commander won.' },
   },
   aggressor: {
     name: 'Varric the Relentless',
@@ -99,6 +102,7 @@ export const PERSONALITIES: Record<
       capture: ['Another one burns.', 'Too slow!', 'Keep up, if you can.'],
       lost: ['A scratch. I will be back before nightfall.', 'Fine. Take it. I am already moving.'],
     },
+    last: { won: 'I told you. Too slow.', beaten: 'You ran faster than me. Nobody does that.' },
   },
   turtle: {
     name: 'Lady Morwen of the Wall',
@@ -117,6 +121,7 @@ export const PERSONALITIES: Record<
       capture: ['Now we advance.', 'You overextended.'],
       lost: ['A stone falls. The wall stands.', 'Noted. It will not happen twice.'],
     },
+    last: { won: 'The wall stands. It always does.', beaten: 'So. Walls can fall after all.' },
   },
   opportunist: {
     name: 'Silas Quickfinger',
@@ -135,6 +140,7 @@ export const PERSONALITIES: Record<
       capture: ['You were looking the other way.', 'Busy, were we?', 'Thank you for the opening.'],
       lost: ['Clever. Do it again and I will be impressed.', 'Hm. You were watching.'],
     },
+    last: { won: 'You never saw it coming.', beaten: 'You saw me every time. Annoying.' },
   },
   gambler: {
     name: 'Captain Rook',
@@ -153,6 +159,7 @@ export const PERSONALITIES: Record<
       capture: ['Ha! The dice love me today.', 'All in, and it paid.'],
       lost: ['Bad roll. Next one is mine.', 'Easy come, easy go.'],
     },
+    last: { won: 'Never bet against me.', beaten: 'I bet everything, and you took it.' },
   },
 };
 

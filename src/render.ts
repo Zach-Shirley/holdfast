@@ -403,7 +403,8 @@ export class MapRenderer {
       ctx.globalAlpha = 1;
     }
 
-    // Event floaters.
+    // Event floaters: each one keeps clear of the ones already drawn.
+    const taken: { x: number; y: number; w: number }[] = [];
     for (const e of g.events) {
       if (e.kind === 'battle' || e.kind === 'qte' || e.kind === 'taunt') continue;
       if (ui.spectate) continue;
@@ -414,7 +415,18 @@ export class MapRenderer {
       ctx.fillStyle = e.kind === 'lost' ? '#ff8a8a' : e.owner === 0 ? '#ffd27a' : '#cfe8ff';
       ctx.font = '700 28px "Chakra Petch", sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText(e.text, e.x, e.y - 100 - age * 14);
+      const w = ctx.measureText(e.text).width / 2 + 10;
+      let y = e.y - 100 - age * 14;
+      for (let k = 0; k < 6; k++) {
+        const hit = taken.find((q) => Math.abs(q.y - y) < 34 && Math.abs(q.x - e.x) < q.w + w);
+        if (!hit) break;
+        y = hit.y - 34;
+      }
+      taken.push({ x: e.x, y, w });
+      ctx.lineWidth = 6;
+      ctx.strokeStyle = 'rgba(12, 9, 12, 0.85)';
+      ctx.strokeText(e.text, e.x, y);
+      ctx.fillText(e.text, e.x, y);
       ctx.globalAlpha = 1;
     }
   }
